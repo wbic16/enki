@@ -1,0 +1,15 @@
+[Unit]
+Description=Enki dataset service (phext.tech SSO + per-user phext datasets)
+After=network.target
+
+[Service]
+Type=simple
+User=wbic16
+WorkingDirectory=/sites/enki-api
+EnvironmentFile=/home/wbic16/enki-api.env
+ExecStart=/sites/enki-api/enki-api
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

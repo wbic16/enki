@@ -1,0 +1,27 @@
+[package]
+name = "enki-api"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Enki dataset service: phext.tech SSO (phext-lattice Gate) + per-user phext datasets (libphext)"
+
+[[bin]]
+name = "enki-api"
+path = "src/main.rs"
+
+[dependencies]
+# The lineage stack, and nothing else: phext-lattice supplies the Gate
+# (SSO consumer: assertion open, session cookie, /api/session, CSRF) and
+# libphext supplies the storage format. serde_json is the frontend's
+# state wire format only — nothing is *stored* as JSON. sha2 names the
+# per-user phext files, as the instance pattern does.
+phext-lattice = { git = "ssh://git@github.com/wbic16/phext-lattice.git", branch = "exo", default-features = false, features = ["web"] }
+libphext = { version = "0.6.6", features = ["binary"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+serde_json = "1"
+libphext = { version = "0.6.6", features = ["binary"] }
