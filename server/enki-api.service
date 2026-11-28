@@ -1,0 +1,14 @@
+[Unit]
+Description=Enki per-user dataset API (enki.phext.io)
+After=network.target
+
+[Service]
+Type=simple
+User=wbic16
+EnvironmentFile=/home/wbic16/enki-api.env
+ExecStart=/usr/bin/python3 /sites/enki-api/enki_api.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
