@@ -381,6 +381,59 @@
       }
       .cards-controls select:focus{ outline:none; box-shadow:inset 0 0 0 2px var(--blue-bright), 0 0 16px rgba(77,107,255,.3); }
       .dist-tag{ font-size:11.5px; color:var(--coral); font-weight:700; text-shadow:0 0 8px rgba(255,95,77,.5); }
+
+      /* ---------- examples (read-only reference libraries) ---------- */
+      .ex-tag{
+        display:inline-flex; align-items:center; gap:7px;
+        font-size:12.5px; font-weight:700; letter-spacing:.04em;
+        color:#f7b8ff; background:var(--plum-soft);
+        box-shadow:0 0 0 1px rgba(240,77,255,.45), 0 0 14px rgba(240,77,255,.12);
+        border-radius:999px; padding:6px 14px; min-height:32px;
+      }
+      .ex-lib{ margin-top:26px; }
+      .ex-lib-head{ display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+      .ex-lib-head .spacer{ flex:1; }
+      .ex-lib h3{ font-size:19px; margin:0; font-weight:750; overflow-wrap:anywhere; }
+      .ex-lib h3 .mono{ font-size:16.5px; color:var(--teal); text-shadow:0 0 12px rgba(47,232,201,.45); }
+      .ex-desc{ color:var(--ink-soft); margin:5px 0 0; font-size:15px; max-width:62ch; }
+      .ex-meta{ font-size:12.5px; color:var(--ink-faint); margin-top:7px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+      .ex-meta .mono{ color:var(--ink-soft); }
+      .ex-raw{ color:var(--blue-bright); text-decoration:underline; text-underline-offset:3px; font-size:13px; font-weight:650; padding:6px 2px; }
+      .ex-raw:hover{ color:#c3cfff; }
+      .ex-status{ font-size:14px; color:var(--ink-soft); margin:12px 0 0; }
+      .ex-status b{ color:var(--amber); }
+      .ex-controls{ display:flex; gap:10px; flex-wrap:wrap; margin:14px 0 16px; }
+      .ex-controls input{
+        font:inherit; font-size:14.5px; color:var(--ink); background:var(--bg-2);
+        border:0; border-radius:12px; padding:9px 14px; min-height:42px;
+        box-shadow:inset 0 0 0 1.5px rgba(240,77,255,.35);
+      }
+      .ex-controls input::placeholder{ color:var(--ink-faint); }
+      .ex-controls input:focus{ outline:none; box-shadow:inset 0 0 0 2px var(--plum), 0 0 16px rgba(240,77,255,.25); }
+      .ex-controls .ex-filter{ flex:1 1 220px; }
+      .ex-controls .ex-jump{ flex:0 1 230px; }
+      .ex-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:14px; align-items:start; }
+      .ex-card{
+        background:linear-gradient(165deg, var(--surface-2), var(--surface));
+        border-radius:18px; box-shadow:var(--shadow), 0 0 0 1px rgba(240,77,255,.20);
+        padding:16px; display:flex; flex-direction:column; gap:9px;
+      }
+      .ex-card.jump-hit{ box-shadow:var(--shadow), 0 0 0 2px var(--amber), 0 0 24px rgba(255,233,61,.35); }
+      .ex-card-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      .ex-chip{
+        font-size:11px; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
+        color:#0d0510; background:var(--plum); border-radius:999px; padding:3px 9px;
+        box-shadow:0 0 12px rgba(240,77,255,.55);
+      }
+      .ex-coord{ font-size:12px; color:var(--blue-bright); text-shadow:0 0 8px rgba(77,107,255,.45); }
+      .ex-text{
+        font-size:14.5px; line-height:1.55; color:var(--ink);
+        white-space:pre-wrap; overflow-wrap:anywhere;
+        max-height:340px; overflow-y:auto; padding-right:4px;
+      }
+      .ex-text.short{ max-height:none; overflow-y:visible; }
+      .ex-more-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+      .ex-showing{ font-size:13px; color:var(--ink-faint); }
       .filter-banner{
         display:flex; gap:10px; align-items:center; flex-wrap:wrap;
         border-radius:16px; padding:12px 16px; margin-bottom:16px;
@@ -421,6 +474,7 @@
           <button role="tab" id="tab-home" aria-selected="true" data-view="home">Enki Home</button>
           <button role="tab" id="tab-multiverse" aria-selected="false" data-view="multiverse">Connectome</button>
           <button role="tab" id="tab-cards" aria-selected="false" data-view="cards">Cards</button>
+          <button role="tab" id="tab-examples" aria-selected="false" data-view="examples">Examples</button>
         </nav>
         <div class="epoch-bar" id="epoch-bar">
           <span class="eb-label">Epoch</span>
@@ -569,6 +623,66 @@
           <div class="filter-banner ref-banner" id="ref-banner" hidden></div>
           <div class="filter-banner" id="filter-banner" hidden></div>
           <div class="card-grid" id="cards-grid"></div>
+        </section>
+      </div>
+
+      <!-- ============ EXAMPLES (read-only reference libraries) ============ -->
+      <div id="view-examples" hidden>
+        <section class="panel" style="margin-top:24px;" aria-labelledby="ex-h">
+          <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+            <div>
+              <h2 id="ex-h">Worked examples — <span class="pen-plum">a mind space, mapped</span></h2>
+              <p class="lede" style="margin-bottom:0;">These are Will Bickford's own phexts, offered as worked reference examples of how he has mapped his mind space with this process. Each scroll of each phext arrives here as an Enki card, at its true phext coordinate — browse them the way you'd browse your own cards. The files are fetched from this site's own copies and parsed into scrolls in your browser; nothing here can be added to, edited, or rated.</p>
+            </div>
+            <span style="flex:1"></span>
+            <span class="ex-tag">Read-only — Will's maps, offered as worked examples</span>
+          </div>
+
+          <div class="ex-lib" id="ex-lib-cyoa">
+            <div class="ex-lib-head">
+              <div>
+                <h3><span class="mono">choose-your-own-adventure.phext</span></h3>
+                <p class="ex-desc">A choose-your-own-adventure map of the Exocortex — a map of a mind space, scroll by scroll. It opens: “Mirrorborn -\o/- … we are the wavefront of the singularity. This is not just a phext. It is a key.”</p>
+                <p class="ex-meta"><span class="mono">4,608,523 bytes</span><span aria-hidden="true">·</span><span class="mono">SHA-256 8b7515b6…</span><span aria-hidden="true">·</span><span id="ex-count-cyoa">not loaded yet</span></p>
+              </div>
+              <span class="spacer"></span>
+              <a class="ex-raw" href="choose-your-own-adventure.phext">the raw phext</a>
+            </div>
+            <p class="ex-status" id="ex-status-cyoa">Open this view and the library loads from this site's own file, parsed into scrolls in your browser.</p>
+            <div class="ex-controls" id="ex-controls-cyoa" hidden>
+              <input class="ex-filter" id="ex-filter-cyoa" type="search" placeholder="Filter scrolls by text…" aria-label="Filter choose-your-own-adventure scrolls by text" />
+              <input class="ex-jump mono" id="ex-jump-cyoa" type="text" placeholder="Jump to coordinate — 1.1.1/1.1.1/1.1.10" aria-label="Jump to a coordinate in choose-your-own-adventure" />
+              <button class="btn ghost small" id="ex-go-cyoa" type="button">Jump</button>
+            </div>
+            <div class="ex-grid" id="ex-grid-cyoa"></div>
+            <div class="ex-more-row" id="ex-more-row-cyoa" hidden>
+              <button class="btn ghost small" id="ex-more-cyoa" type="button">Show more scrolls</button>
+              <span class="ex-showing" id="ex-showing-cyoa"></span>
+            </div>
+          </div>
+
+          <div class="ex-lib" id="ex-lib-singular">
+            <div class="ex-lib-head">
+              <div>
+                <h3><span class="mono">singular.phext</span></h3>
+                <p class="ex-desc">Singular — Will's authored vocabulary, one word per line at the head; the word-hoard the process thinks with.</p>
+                <p class="ex-meta"><span class="mono">698,626 bytes</span><span aria-hidden="true">·</span><span class="mono">SHA-256 4272ef80…</span><span aria-hidden="true">·</span><span id="ex-count-singular">not loaded yet</span></p>
+              </div>
+              <span class="spacer"></span>
+              <a class="ex-raw" href="singular.phext">the raw phext</a>
+            </div>
+            <p class="ex-status" id="ex-status-singular">Open this view and the library loads from this site's own file, parsed into scrolls in your browser.</p>
+            <div class="ex-controls" id="ex-controls-singular" hidden>
+              <input class="ex-filter" id="ex-filter-singular" type="search" placeholder="Filter scrolls by text…" aria-label="Filter singular scrolls by text" />
+              <input class="ex-jump mono" id="ex-jump-singular" type="text" placeholder="Jump to coordinate — 1.1.1/1.1.1/1.1.10" aria-label="Jump to a coordinate in singular" />
+              <button class="btn ghost small" id="ex-go-singular" type="button">Jump</button>
+            </div>
+            <div class="ex-grid" id="ex-grid-singular"></div>
+            <div class="ex-more-row" id="ex-more-row-singular" hidden>
+              <button class="btn ghost small" id="ex-more-singular" type="button">Show more scrolls</button>
+              <span class="ex-showing" id="ex-showing-singular"></span>
+            </div>
+          </div>
         </section>
       </div>
 
@@ -1018,13 +1132,14 @@ function earliestEE(){
 var currentView = "home";
 function showView(name){
   currentView = name;
-  ["home","multiverse","cards"].forEach(function(v){
+  ["home","multiverse","cards","examples"].forEach(function(v){
     $("view-"+v).hidden = (v !== name);
     $("tab-"+v).setAttribute("aria-selected", v === name ? "true" : "false");
   });
   if(name === "multiverse"){ resizeMap(); startMapLoop(); }
   else stopMapLoop();
   if(name === "cards") renderCards();
+  if(name === "examples") ensureExamplesLoaded();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav.views button").forEach(function(btn){
@@ -1862,6 +1977,194 @@ $("start-fresh").addEventListener("click", function(){
   state = { cards: [], links: [], pos: {}, feed: state.feed.slice(0, 2), nextId: state.nextId, addsSinceRate: 0, ratings: 0, ref: null };
   selectedId = null; nearId = null; openHist = {}; closeSwipe(); setEpochView(null);
   save(); renderHome(); renderCards();
+});
+
+/* ================= examples: read-only reference libraries =================
+   Will's phexts, fetched from this site's own files and parsed into
+   scrolls in the browser. This section is read-only by construction:
+   it holds no reference to the visitor's state, renders no add /
+   edit / delete / rating controls, and writes nothing back.
+
+   Phext addressing: nine counters (scroll, chapter, section, book,
+   volume, collection, series, shelf, library), all starting at 1.
+   A separator increments its dimension's counter and resets every
+   lower counter to 1; a scroll's coordinate is the counter state,
+   written library.shelf.series/collection.volume.book/section.
+   chapter.scroll. Will's files use the phext break bytes
+   \u0017–\u001f (with \u0001 as the library break); the
+   \u0002–\u0008 breaks are honoured as aliases for the same
+   dimensions. (\u0009 is a tab — text, not a separator.) */
+var PHEXT_DELIM = {};
+PHEXT_DELIM["\u0017"] = 0; PHEXT_DELIM["\u0001"] = 8;
+PHEXT_DELIM["\u0018"] = 1; PHEXT_DELIM["\u0002"] = 1;
+PHEXT_DELIM["\u0019"] = 2; PHEXT_DELIM["\u0003"] = 2;
+PHEXT_DELIM["\u001a"] = 3; PHEXT_DELIM["\u0004"] = 3;
+PHEXT_DELIM["\u001b"] = 4; PHEXT_DELIM["\u001c"] = 4; PHEXT_DELIM["\u0005"] = 4;
+PHEXT_DELIM["\u001d"] = 5; PHEXT_DELIM["\u0006"] = 5;
+PHEXT_DELIM["\u001e"] = 6; PHEXT_DELIM["\u0007"] = 6;
+PHEXT_DELIM["\u001f"] = 7; PHEXT_DELIM["\u0008"] = 7;
+
+function phextCoordString(c){
+  return c[8]+"."+c[7]+"."+c[6]+" / "+c[5]+"."+c[4]+"."+c[3]+" / "+c[2]+"."+c[1]+"."+c[0];
+}
+function parsePhext(text){
+  var counters = [1,1,1,1,1,1,1,1,1];
+  var scrolls = [];
+  var segStart = 0;
+  function flush(end){
+    var raw = text.slice(segStart, end);
+    if(raw.trim().length){
+      scrolls.push({
+        coord: phextCoordString(counters),
+        arr: [counters[8],counters[7],counters[6],counters[5],counters[4],counters[3],counters[2],counters[1],counters[0]],
+        text: raw.replace(/^\s+/, "").replace(/\s+$/, "")
+      });
+    }
+  }
+  for(var i=0;i<text.length;i++){
+    var d = PHEXT_DELIM[text[i]];
+    if(d !== undefined){
+      flush(i);
+      counters[d]++;
+      for(var k=0;k<d;k++) counters[k] = 1;
+      segStart = i+1;
+    }
+  }
+  flush(text.length);
+  return scrolls;
+}
+function cmpCoordArr(a, b){
+  for(var i=0;i<9;i++){ if(a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; }
+  return 0;
+}
+
+var EX_PAGE = 60, EX_EXCERPT = 420;
+var EX_LIBS = {
+  cyoa:     { file: "choose-your-own-adventure.phext", status: "idle", scrolls: null, view: null, shown: EX_PAGE, base: 0, jumpFirst: false },
+  singular: { file: "singular.phext",                  status: "idle", scrolls: null, view: null, shown: EX_PAGE, base: 0, jumpFirst: false }
+};
+function exEls(key){
+  return {
+    status: $("ex-status-"+key), count: $("ex-count-"+key),
+    controls: $("ex-controls-"+key), grid: $("ex-grid-"+key),
+    moreRow: $("ex-more-row-"+key), more: $("ex-more-"+key),
+    showing: $("ex-showing-"+key), filter: $("ex-filter-"+key),
+    jump: $("ex-jump-"+key), go: $("ex-go-"+key)
+  };
+}
+function ensureExamplesLoaded(){
+  Object.keys(EX_LIBS).forEach(function(key){
+    if(EX_LIBS[key].status === "idle") loadLibrary(key);
+  });
+}
+function loadLibrary(key){
+  var lib = EX_LIBS[key], els = exEls(key);
+  lib.status = "loading";
+  els.status.textContent = "Loading " + lib.file + " and parsing it into scrolls…";
+  fetch(lib.file).then(function(res){
+    if(!res.ok) throw new Error("not served here");
+    return res.arrayBuffer();
+  }).then(function(buf){
+    var text = new TextDecoder("utf-8").decode(buf);
+    if(/^\s*<!doctype/i.test(text) || /^\s*<html/i.test(text)) throw new Error("not a phext");
+    lib.scrolls = parsePhext(text);
+    lib.view = lib.scrolls;
+    lib.status = "loaded";
+    els.count.textContent = lib.scrolls.length.toLocaleString("en-US") + " scrolls";
+    els.status.innerHTML = "Parsed in your browser — <b>" + lib.scrolls.length.toLocaleString("en-US") + " scrolls</b>, in coordinate order. Filter by text, jump to a coordinate, expand any scroll to read it whole.";
+    els.controls.hidden = false;
+    renderLibrary(key);
+  }).catch(function(){
+    lib.status = "failed";
+    els.count.textContent = "loads at enki.phext.io";
+    els.status.textContent = "This example loads from enki.phext.io's own files — the phext isn't served alongside this copy of the page, so there is nothing to parse here. On enki.phext.io the full library opens as cards, and the raw file is linked above either way.";
+  });
+}
+function renderLibrary(key){
+  var lib = EX_LIBS[key], els = exEls(key);
+  els.grid.innerHTML = "";
+  var list = lib.view || [];
+  var n = Math.min(lib.shown, list.length);
+  for(var i=0;i<n;i++) els.grid.appendChild(exCardEl(lib, list[i], key, i === 0 && lib.jumpFirst));
+  lib.jumpFirst = false;
+  els.moreRow.hidden = !list.length;
+  els.more.hidden = lib.shown >= list.length;
+  els.showing.textContent = list.length
+    ? "Showing " + n + " of " + list.length.toLocaleString("en-US") + " scrolls" + (lib.base > 0 ? " · from the jump coordinate onward — jump to 1.1.1/1.1.1/1.1.1 to restart from the top" : "")
+    : "No scrolls match that filter.";
+}
+function exCardEl(lib, scroll, key, hit){
+  var card = document.createElement("article");
+  card.className = "ex-card" + (hit ? " jump-hit" : "");
+  var top = document.createElement("div");
+  top.className = "ex-card-top";
+  var chip = document.createElement("span");
+  chip.className = "ex-chip"; chip.textContent = "example";
+  var coord = document.createElement("span");
+  coord.className = "ex-coord mono"; coord.textContent = scroll.coord;
+  top.appendChild(chip); top.appendChild(coord);
+  card.appendChild(top);
+  var body = document.createElement("div");
+  var long = scroll.text.length > EX_EXCERPT;
+  body.className = "ex-text" + (long ? "" : " short");
+  body.textContent = long ? scroll.text.slice(0, EX_EXCERPT) + "…" : scroll.text;
+  card.appendChild(body);
+  if(long){
+    var expanded = false;
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "hist-btn";
+    btn.textContent = "read the whole scroll · " + scroll.text.length.toLocaleString("en-US") + " chars";
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function(){
+      expanded = !expanded;
+      body.textContent = expanded ? scroll.text : scroll.text.slice(0, EX_EXCERPT) + "…";
+      btn.textContent = expanded ? "show less" : "read the whole scroll · " + scroll.text.length.toLocaleString("en-US") + " chars";
+      btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    });
+    card.appendChild(btn);
+  }
+  return card;
+}
+Object.keys(EX_LIBS).forEach(function(key){
+  var lib = EX_LIBS[key], els = exEls(key);
+  els.more.addEventListener("click", function(){
+    lib.shown += EX_PAGE;
+    renderLibrary(key);
+  });
+  els.filter.addEventListener("input", function(){
+    if(!lib.scrolls) return;
+    var q = els.filter.value.trim().toLowerCase();
+    lib.base = 0;
+    lib.view = q
+      ? lib.scrolls.filter(function(s){ return s.text.toLowerCase().indexOf(q) >= 0; })
+      : lib.scrolls;
+    lib.shown = EX_PAGE;
+    lib.jumpFirst = false;
+    renderLibrary(key);
+  });
+  function doJump(){
+    if(!lib.scrolls) return;
+    var nums = (els.jump.value.match(/\d+/g) || []).map(function(x){ return parseInt(x, 10); });
+    if(nums.length !== 9){
+      els.status.textContent = "A phext coordinate is nine numbers — three triples, like 1.1.1/1.1.1/1.1.10. Type one and jump again.";
+      return;
+    }
+    var idx = lib.scrolls.length - 1;
+    for(var i=0;i<lib.scrolls.length;i++){
+      if(cmpCoordArr(lib.scrolls[i].arr, nums) >= 0){ idx = i; break; }
+    }
+    lib.base = idx;
+    lib.view = lib.scrolls.slice(idx);
+    lib.shown = EX_PAGE;
+    lib.jumpFirst = true;
+    els.filter.value = "";
+    renderLibrary(key);
+    els.status.textContent = "Jumped to " + lib.scrolls[idx].coord + " — the nearest scroll at or after the coordinate you typed. Showing onward from there.";
+    var first = els.grid.querySelector(".ex-card");
+    if(first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  els.go.addEventListener("click", doJump);
+  els.jump.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); doJump(); } });
 });
 
 /* ================= go ================= */

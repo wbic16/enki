@@ -28,3 +28,17 @@
   committed to wbic16/phextio@emise/landing-kit-2026-11-17 as e2e9c99f
   (parent 7539ad03). https://enki.phext.io/ added to the box's
   ~/post-deploy-check.sh URL list so deploy-all names it until it answers.
+- EE 1230 (2026-11-27): worked reference examples added. Enki Home
+  artifact v4 (Examples view: read-only card access to Will's phexts,
+  fetched same-origin from /choose-your-own-adventure.phext and
+  /singular.phext and parsed client-side) committed to wbic16/enki@exo
+  on fresh HEAD a4126673. index.html sha256
+  9a6c4b054d424e82ea4b7dd8ff558237694d206395ec29bffef4e5b9fa501492 —
+  byte-identical to the artifact export. Reference phexts, byte-identical
+  to their sources of record:
+    choose-your-own-adventure.phext — 4,608,523 B — sha256
+    8b7515b6fe69b35cf8047e42016cfb6ec79376804fcec2bb60d122c683a4b183
+    singular.phext — 698,626 B — sha256
+    4272ef8095134dbdc4a4a0cbe2931b6afdca6bf0dede387fd2f38bff10bfd29d
+  deploy.sh now installs all three files into the docroot, backs up the
+  previous index.html with a dated name, and verifies each hash.
