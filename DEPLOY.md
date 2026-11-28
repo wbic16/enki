@@ -42,3 +42,14 @@
     4272ef8095134dbdc4a4a0cbe2931b6afdca6bf0dede387fd2f38bff10bfd29d
   deploy.sh now installs all three files into the docroot, backs up the
   previous index.html with a dated name, and verifies each hash.
+- EE 1233 (2026-11-27): per-user datasets frontend. Enki Home artifact
+  build with accounts fix #2 (retry overwrite path closed) committed to
+  wbic16/enki@exo on fresh HEAD 1fd5a89. index.html sha256
+  154b65e531a57786ba4aa33fc45cc16a01aaac35cf41bd3bd4d43ab25b3802aa —
+  byte-identical to the artifact export. The page now speaks to the
+  enki-api service (server-rs/, phext-lattice Gate SSO) at /api/:
+  signed-in users get their own server-side dataset; logged-out users
+  keep local storage; every dataset starts from a blank slate.
+  Backend go-live is packaged as one sudo script on the box:
+  ~/enki-deploy/enable-enki-accounts.sh (broker audience arm arrives
+  via phext-lattice PR #109 — merge it to exo before running).

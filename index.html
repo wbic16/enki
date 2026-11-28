@@ -453,6 +453,17 @@
         color:var(--blue-bright); text-decoration:underline; text-underline-offset:3px; padding:8px 6px; min-height:36px;
       }
       .linklike:hover{ color:#c3cfff; }
+      .auth-box{
+        background:var(--surface); border-radius:16px; padding:10px 16px;
+        box-shadow:var(--shadow), 0 0 0 1px var(--edge);
+        font-size:14px; color:var(--ink-soft); max-width:320px;
+      }
+      .auth-box .auth-who{ color:var(--ink); font-weight:700; font-size:14.5px; overflow-wrap:anywhere; }
+      .auth-box .auth-sub{ font-size:12.5px; margin-top:1px; }
+      .auth-link{ color:var(--amber); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+      .auth-link:hover{ color:#fff3a0; }
+      .auth-signout{ color:var(--blue-bright); font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+      .auth-notice{ margin:12px 0 0; font-size:13.5px; color:var(--amber); background:var(--amber-soft); border-radius:12px; padding:9px 14px; box-shadow:inset 0 0 0 1px rgba(255,233,61,.35); }
       [hidden]{ display:none !important; }
     </style>
   </head>
@@ -465,6 +476,9 @@
             <p class="subtitle">Enki Cards · Exocortical Anki · <span class="mono">phext.tech</span></p>
           </div>
           <div class="spacer"></div>
+          <div class="auth-box" id="auth-box" aria-label="Account">
+            <div id="auth-content"><span class="auth-sub">Checking sign-in…</span></div>
+          </div>
           <div class="ee-clock" id="ee-clock" role="status" aria-label="Current Exocortical Epoch">
             <div class="ee-now" id="ee-now">EE —</div>
             <div class="ee-next" id="ee-next">epoch clock starting…</div>
@@ -483,6 +497,7 @@
           <button class="btn ghost small" id="epoch-live" type="button" hidden>Back to live</button>
           <p class="eb-note" id="epoch-note" hidden></p>
         </div>
+        <p class="auth-notice" id="auth-notice" role="status" hidden></p>
       </header>
 
       <!-- ============ HOME ============ -->
@@ -521,7 +536,7 @@
 
             <section class="panel" aria-labelledby="recent-h">
               <h2 id="recent-h">Recent cards</h2>
-              <p class="lede" id="recent-lede">Fresh from the notebook. The examples below are seeded starters — delete any of them; the multiverse is yours.</p>
+              <p class="lede" id="recent-lede">Fresh from the notebook. The example cards below are ones you restored — delete any of them; the multiverse is yours.</p>
               <div class="card-grid" id="recent-grid"></div>
               <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
                 <button class="btn ghost small" id="rate-btn-home" type="button">Swipe a pair</button>
@@ -693,7 +708,8 @@
           <button class="linklike" id="restore-seeds" type="button">Restore example cards</button>
           <button class="linklike" id="start-fresh" type="button">Start fresh</button>
         </div>
-        <p style="margin:8px 0 0;">Scrollspace lives in Enki now. This prototype keeps everything on this device — cards, swipes, and every historical coordinate. The production home syncs your multiverse through phext.tech sign-in.</p>
+        <p style="margin:8px 0 0;">Scrollspace lives in Enki now. Signed in, your multiverse is saved to your own Enki account; signed out, it lives only in this browser.</p>
+        <p style="margin:6px 0 0;" id="sync-live-note" hidden>Account sync is live at enki.phext.io.</p>
       </footer>
     </div>
 
@@ -722,11 +738,30 @@ function fmtClock(sec){
   return m + ":" + (s < 10 ? "0" : "") + s;
 }
 
-/* ================= state ================= */
-var LS_KEY = "enki-home-v1";
+/* ================= state =================
+   Two separate pots, never merged:
+   - signed in: the dataset lives server-side at /api/dataset,
+     keyed by the user's phext.tech identity; the server creates
+     a blank slate for a first-time user.
+   - signed out: localStorage only, under the anon key below.
+   The old shared key is abandoned and never read. */
+var LS_KEY = "enki-home-v2-anon";
 var state = null;
 /* epochView: null = live; otherwise the EE being viewed (time travel) */
 var epochView = null;
+var authMode = "anon"; /* "anon" | "account" */
+var sessionInfo = null;
+var csrfToken = null;
+var ssoUrl = "https://phext.tech/api/auth/sso/enki";
+var sessionUnreachable = false;
+var serverSaveTimer = null;
+/* boot sequencing: nothing renders or saves until the session is
+   known and exactly one pot has been loaded. datasetLoaded is the
+   explicit guard on the account save path — no PUT may fire before
+   the first successful GET /api/dataset in account mode. */
+var bootReady = false;
+var datasetLoaded = false;
+var datasetRetryInFlight = false;
 
 var SEED_TEXTS = [
   "the phext lattice gives every neuron a voice",
@@ -739,7 +774,34 @@ var SEED_TEXTS = [
   "rate pairs, not cards — the connections do the sorting"
 ];
 
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+function blankState(){
+  return { cards: [], links: [], pos: {}, feed: [], nextId: 1, addsSinceRate: 0, ratings: 0, ref: null };
+}
+function save(){
+  if(!bootReady) return;
+  if(authMode === "account"){
+    if(!datasetLoaded){ retryDatasetLoad(); return; }
+    if(serverSaveTimer) clearTimeout(serverSaveTimer);
+    serverSaveTimer = setTimeout(saveToServer, 450);
+    return;
+  }
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+function saveToServer(){
+  serverSaveTimer = null;
+  if(authMode !== "account") return;
+  if(!datasetLoaded) return;
+  var payload;
+  try{ payload = JSON.stringify(state); }catch(e){ return; }
+  fetch("/api/dataset", {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken || "" },
+    body: payload
+  }).then(function(res){
+    if(res.status === 401) handleSessionExpired();
+  }).catch(function(){ /* stay in account mode in-memory; the next change retries */ });
+}
 function load(){
   try{
     var raw = localStorage.getItem(LS_KEY);
@@ -748,6 +810,197 @@ function load(){
     if(!s || !Array.isArray(s.cards)) return null;
     return s;
   }catch(e){ return null; }
+}
+function ssoHref(){
+  var sep = ssoUrl.indexOf("?") >= 0 ? "&" : "?";
+  return ssoUrl + sep + "return=/";
+}
+function renderAuthUI(){
+  var box = $("auth-content");
+  if(!box) return;
+  if(authMode === "account" && sessionInfo){
+    var label = sessionInfo.name || sessionInfo.handle || sessionInfo.who || "Signed in";
+    var sub = sessionInfo.handle && sessionInfo.name ? sessionInfo.handle : (sessionInfo.who || "");
+    box.innerHTML = '<div class="auth-who">' + esc(label) + '</div>' +
+      (sub && sub !== label ? '<div class="auth-sub">' + esc(sub) + ' · saved to your Enki account</div>' : '<div class="auth-sub">Saved to your Enki account</div>') +
+      '<div style="margin-top:4px;"><a class="auth-signout" href="/api/auth/logout">Sign out</a></div>';
+  } else {
+    box.innerHTML = '<div><a class="auth-link" href="' + esc(ssoHref()) + '">Sign in with phext.tech</a></div>' +
+      '<div class="auth-sub">Signed out · saving only in this browser</div>';
+  }
+  var note = $("sync-live-note");
+  if(note) note.hidden = !sessionUnreachable;
+}
+function showAuthNotice(msg){
+  var el = $("auth-notice");
+  if(!el) return;
+  el.textContent = msg;
+  el.hidden = !msg;
+}
+function handleSessionExpired(){
+  if(authMode !== "account") return;
+  authMode = "anon";
+  csrfToken = null;
+  sessionInfo = null;
+  datasetLoaded = false;
+  bootReady = true;
+  if(serverSaveTimer){ clearTimeout(serverSaveTimer); serverSaveTimer = null; }
+  var anon = load();
+  state = anon ? migrate(anon) : blankState();
+  state.cards.forEach(ensurePos);
+  selectedId = null;
+  if(typeof nearId !== "undefined") nearId = null;
+  if(typeof closeSwipe === "function") closeSwipe();
+  renderAuthUI();
+  showAuthNotice("Your session ended — you're signed out now, so your multiverse saves only in this browser.");
+  renderEpochUI();
+  renderHome();
+  renderCards();
+}
+/* The anon pot is loaded from exactly two places: here, once the
+   session check has established the visitor is signed out (or the
+   session endpoint is unreachable), and in handleSessionExpired,
+   where the session has just ended. It is never loaded in account
+   mode. */
+function loadAnonPot(){
+  var anon = load();
+  state = anon ? migrate(anon) : blankState();
+  state.cards.forEach(ensurePos);
+}
+function showBootLoading(){
+  bootReady = false;
+  var stats = $("stats-line");
+  if(stats) stats.textContent = "Loading your multiverse…";
+  var grid = $("recent-grid");
+  if(grid) grid.innerHTML = '<div class="empty-note">Loading…</div>';
+  var cg = $("cards-grid");
+  if(cg) cg.innerHTML = '<div class="empty-note">Loading…</div>';
+}
+function finishBootRender(){
+  bootReady = true;
+  renderAuthUI();
+  renderEpochUI();
+  renderHome();
+  renderCards();
+  if(state.cards.length >= 2 && state.ratings === 0 && typeof openSwipe === "function") openSwipe(true);
+}
+/* After a failed account-dataset load, the next user action retries
+   the GET (via save()). PUT stays disabled until a GET succeeds.
+   The server dataset is the account's truth and always wins on
+   (re)load: a successful retry applies the fetched dataset
+   unconditionally, never merges the blank fallback into it, and
+   never triggers a PUT — saving resumes only from genuine user
+   edits after the true dataset is in place. */
+function retryDatasetLoad(){
+  if(authMode !== "account" || datasetLoaded || datasetRetryInFlight) return;
+  datasetRetryInFlight = true;
+  fetch("/api/dataset", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+    .then(function(res){
+      if(res.status === 401){ handleSessionExpired(); throw new Error("session ended"); }
+      if(!res.ok) throw new Error("dataset unavailable");
+      return res.json();
+    })
+    .then(function(ds){
+      datasetRetryInFlight = false;
+      if(authMode !== "account") return;
+      /* Was the blank fallback touched while disconnected? Anything
+         added to it is dropped — never merged — when the true
+         dataset arrives. */
+      var fallbackTouched = state.cards.length !== 0 || state.links.length !== 0 ||
+        state.ratings !== 0 || (Array.isArray(state.feed) && state.feed.length !== 0);
+      var next = blankState();
+      if(ds && typeof ds === "object"){
+        Object.keys(ds).forEach(function(k){ next[k] = ds[k]; });
+      }
+      if(!Array.isArray(next.cards)) next.cards = [];
+      state = migrate(next);
+      state.cards.forEach(ensurePos);
+      selectedId = null;
+      if(typeof nearId !== "undefined") nearId = null;
+      if(typeof closeSwipe === "function") closeSwipe();
+      datasetLoaded = true;
+      if(fallbackTouched){
+        showAuthNotice("Reconnected — your saved multiverse is restored. Anything added while disconnected wasn't kept.");
+      } else {
+        showAuthNotice("");
+      }
+      renderEpochUI();
+      renderHome();
+      renderCards();
+    })
+    .catch(function(){
+      datasetRetryInFlight = false;
+      /* still failing: stay blank-in-memory, PUT stays disabled */
+    });
+}
+function initSession(){
+  showBootLoading();
+  fetch("/api/session", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+    .then(function(res){
+      if(!res.ok) throw new Error("session unavailable");
+      return res.json();
+    })
+    .then(function(data){
+      if(data && typeof data.sso === "string" && data.sso) ssoUrl = data.sso;
+      if(data && data.signed_in){
+        authMode = "account";
+        sessionInfo = data;
+        csrfToken = data.csrf || null;
+        datasetLoaded = false;
+        renderAuthUI();
+        /* state is still the blank placeholder — no cards render and
+           save() cannot PUT until this GET succeeds. */
+        return fetch("/api/dataset", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+          .then(function(res){
+            if(res.status === 401){ handleSessionExpired(); return null; }
+            if(!res.ok) throw new Error("dataset unavailable");
+            return res.json();
+          })
+          .then(function(ds){
+            if(!ds) return; /* 401 path already finished the boot as signed-out */
+            var next = blankState();
+            if(ds && typeof ds === "object"){
+              Object.keys(ds).forEach(function(k){ next[k] = ds[k]; });
+            }
+            if(!Array.isArray(next.cards)) next.cards = [];
+            state = migrate(next);
+            state.cards.forEach(ensurePos);
+            datasetLoaded = true;
+            selectedId = null;
+            finishBootRender();
+          })
+          .catch(function(){
+            if(authMode !== "account") return; /* session expired mid-load; boot already finished */
+            /* Dataset failed after a signed-in session: fall back to
+               a BLANK in-memory state — never the anon pot — and keep
+               PUT disabled until a later GET succeeds. */
+            state = blankState();
+            datasetLoaded = false;
+            selectedId = null;
+            if(typeof nearId !== "undefined") nearId = null;
+            if(typeof closeSwipe === "function") closeSwipe();
+            finishBootRender();
+            showAuthNotice("Couldn't load your saved multiverse — you're seeing a blank slate for now, and changes won't save to your account until it loads.");
+          });
+      }
+      authMode = "anon";
+      sessionInfo = null;
+      csrfToken = null;
+      datasetLoaded = false;
+      loadAnonPot();
+      selectedId = null;
+      finishBootRender();
+    })
+    .catch(function(){
+      sessionUnreachable = true;
+      authMode = "anon";
+      sessionInfo = null;
+      csrfToken = null;
+      datasetLoaded = false;
+      loadAnonPot();
+      selectedId = null;
+      finishBootRender();
+    });
 }
 
 /* ================= holographic coordinates =================
@@ -1069,23 +1322,7 @@ function makeCard(text){
   ensurePos(card);
   return card;
 }
-function seedState(){
-  state = { cards: [], links: [], pos: {}, feed: [], nextId: 1, addsSinceRate: 0, ratings: 0, ref: null };
-  SEED_TEXTS.forEach(function(t){ state.cards.push(makeCard(t)); });
-  function link(i, j, sim){ state.links.push({ a: state.cards[i].id, b: state.cards[j].id, sim: sim, ee: currentEE() }); }
-  link(1, 5, 0.9);   /* doodle page <-> margins */
-  link(0, 6, 0.8);   /* phext lattice <-> holographic position */
-  link(2, 7, 0.85);  /* similarity question <-> rate pairs */
-  state.feed = [
-    { key:"dolphin", where:"along a connection", via:"enki.doodle.along", when:"this morning" },
-    { key:"starship", where:"left margin", via:"enki.doodle.margin", when:"this morning" },
-    { key:"moon", where:"right margin", via:"enki.doodle.margin", when:"last night" },
-    { key:"scroll", where:"dawn page", via:"enki.doodles.latest", when:"last night" }
-  ];
-  settle(60);
-  save();
-}
-/* migrate a pre-epoch saved state: every existing card gains a
+/* migrate a saved state: every existing card gains a
    one-entry history at the current epoch holding its coordinate */
 function migrate(s){
   if(!Array.isArray(s.links)) s.links = [];
@@ -1107,10 +1344,13 @@ function migrate(s){
   s.links.forEach(function(L){ if(typeof L.ee !== "number") L.ee = ee; });
   return s;
 }
-state = load();
-if(state) state = migrate(state);
-else seedState();
-state.cards.forEach(ensurePos);
+/* Blank placeholder only. The real pot — server dataset when
+   signed in, anon localStorage when signed out — is loaded by
+   initSession() once the session is known, and only then rendered.
+   The anon pot is deliberately NOT read here: rendering it first
+   would show it as the account dataset, and a save in that window
+   would PUT it into the user's server dataset. */
+state = blankState();
 
 function cardById(id){ for(var i=0;i<state.cards.length;i++) if(state.cards[i].id===id) return state.cards[i]; return null; }
 function linkBetween(a, b){
@@ -1194,6 +1434,7 @@ setInterval(function(){
 
 /* ================= capture ================= */
 function addCardFromInput(){
+  if(!bootReady) return;
   var ta = $("capture-input");
   var text = ta.value.trim();
   if(!text) { ta.focus(); return; }
@@ -1974,7 +2215,9 @@ $("restore-seeds").addEventListener("click", function(){
   settle(40); save(); renderHome(); renderCards(); renderEpochUI();
 });
 $("start-fresh").addEventListener("click", function(){
-  state = { cards: [], links: [], pos: {}, feed: state.feed.slice(0, 2), nextId: state.nextId, addsSinceRate: 0, ratings: 0, ref: null };
+  var keepId = state.nextId;
+  state = blankState();
+  state.nextId = keepId;
   selectedId = null; nearId = null; openHist = {}; closeSwipe(); setEpochView(null);
   save(); renderHome(); renderCards();
 });
@@ -2169,9 +2412,11 @@ Object.keys(EX_LIBS).forEach(function(key){
 
 /* ================= go ================= */
 window.addEventListener("resize", function(){ if(currentView === "multiverse") resizeMap(); });
+/* Boot: session first, behind a neutral loading state (chrome +
+   "Loading…" in place of any cards). initSession loads exactly one
+   pot and finishBootRender() does the first real render. */
 renderEpochUI();
-renderHome();
-if(state.cards.length >= 2 && state.ratings === 0) openSwipe(true);
+initSession();
 </script>
 </body>
 </html>
