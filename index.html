@@ -335,8 +335,20 @@
           #07070d;
         box-shadow:var(--shadow), 0 0 0 1px var(--edge), 0 0 34px rgba(77,107,255,.10);
       }
-      canvas#map{ display:block; width:100%; height:520px; touch-action:manipulation; cursor:pointer; }
+      canvas#map{ display:block; width:100%; height:520px; touch-action:none; cursor:grab; }
+      canvas#map:active{ cursor:grabbing; }
       @media (max-width:760px){ canvas#map{ height:430px; } }
+      .legend-line{ font-size:15.5px; color:var(--ink); margin:0 0 4px; line-height:1.45; }
+      .legend-line b{ color:var(--amber); }
+      .scrollspace-note{ font-size:13px; color:var(--ink-faint); margin:2px 0 0; }
+      .connectome-controls{ display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:14px 0; }
+      .connectome-controls label{ font-size:12.5px; color:var(--ink-soft); display:flex; flex-direction:column; gap:5px; font-weight:650; }
+      .connectome-controls select{ font:inherit; font-size:14px; color:var(--ink); background:var(--bg-2); border:0; border-radius:12px; padding:8px 10px; min-height:40px; box-shadow:inset 0 0 0 1.5px rgba(77,107,255,.4); }
+      .connectome-controls select:focus{ outline:none; box-shadow:inset 0 0 0 2px var(--blue-bright), 0 0 16px rgba(77,107,255,.3); }
+      .zoom-group{ display:inline-flex; gap:6px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+      .zoom-btn{ appearance:none; border:0; cursor:pointer; font:inherit; font-weight:700; font-size:14px; background:var(--surface-3); color:var(--ink); border-radius:999px; padding:8px 14px; min-height:40px; box-shadow:0 0 0 1px var(--edge); }
+      .zoom-btn:hover{ color:var(--amber); box-shadow:0 0 0 1px rgba(255,233,61,.4), 0 0 14px rgba(255,233,61,.15); }
+      .map-hint{ font-size:12.5px; color:var(--ink-faint); margin:8px 0 0; }
       .map-head{ display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; margin-bottom:14px; }
       .map-head .spacer{ flex:1; }
       .map-detail{
@@ -407,7 +419,7 @@
         </div>
         <nav class="views" role="tablist" aria-label="Enki views">
           <button role="tab" id="tab-home" aria-selected="true" data-view="home">Enki Home</button>
-          <button role="tab" id="tab-multiverse" aria-selected="false" data-view="multiverse">Multiverse</button>
+          <button role="tab" id="tab-multiverse" aria-selected="false" data-view="multiverse">Connectome</button>
           <button role="tab" id="tab-cards" aria-selected="false" data-view="cards">Cards</button>
         </nav>
         <div class="epoch-bar" id="epoch-bar">
@@ -478,7 +490,7 @@
               </li>
               <li>
                 <div class="tool-name mono">enki.doodle.along</div>
-                <div class="tool-desc">Ride a doodle along a rated connection in the multiverse.</div>
+                <div class="tool-desc">Ride a doodle along a rated fiber in the connectome.</div>
               </li>
             </ul>
             <div class="feed-items" id="feed-items"></div>
@@ -487,20 +499,47 @@
         </div>
       </div>
 
-      <!-- ============ MULTIVERSE ============ -->
+      <!-- ============ CONNECTOME (formerly Multiverse / Scrollspace) ============ -->
       <div id="view-multiverse" hidden>
         <section class="panel" style="margin-top:24px;" aria-labelledby="mv-h">
           <div class="map-head">
             <div>
-              <h2 id="mv-h" style="margin-bottom:2px;">Your <span class="pen-blue">multiverse</span></h2>
-              <p class="lede" style="margin:0;">Cards plotted by holographic coordinate, pulled around by your swipes. Strong links glow and carry doodles. Scrub the epoch bar up top to watch an earlier sky. Click a card to see its world.</p>
+              <h2 id="mv-h" style="margin-bottom:2px;">Your <span class="pen-blue">connectome</span></h2>
+              <p class="legend-line">Your connectome: <b>every card a node</b>, every rating a fiber, every cluster a region of you.</p>
+              <p class="scrollspace-note">Scrollspace lives in Enki now.</p>
+              <p class="lede" style="margin:8px 0 0;">Drag to pan · scroll or pinch to zoom · double-click to recenter. Change the axes to read the same 9D space along a different slice. Scrub the epoch bar to time-travel it.</p>
             </div>
             <div class="spacer"></div>
             <button class="btn ghost small" id="rate-btn-mv" type="button">Swipe a pair</button>
           </div>
-          <div class="map-shell">
-            <canvas id="map" aria-label="Star map of your cards and their connections"></canvas>
+          <div class="connectome-controls" aria-label="Projection controls">
+            <label>X axis
+              <select id="proj-x" aria-label="X axis dimension">
+                <option value="-1" selected>Blend · dims 1·4·7</option>
+                <option value="0">Dim 1</option><option value="1">Dim 2</option><option value="2">Dim 3</option>
+                <option value="3">Dim 4</option><option value="4">Dim 5</option><option value="5">Dim 6</option>
+                <option value="6">Dim 7</option><option value="7">Dim 8</option><option value="8">Dim 9</option>
+              </select>
+            </label>
+            <label>Y axis
+              <select id="proj-y" aria-label="Y axis dimension">
+                <option value="-1" selected>Blend · dims 2·5·8</option>
+                <option value="0">Dim 1</option><option value="1">Dim 2</option><option value="2">Dim 3</option>
+                <option value="3">Dim 4</option><option value="4">Dim 5</option><option value="5">Dim 6</option>
+                <option value="6">Dim 7</option><option value="7">Dim 8</option><option value="8">Dim 9</option>
+              </select>
+            </label>
+            <span id="proj-read" class="mono" style="font-size:12.5px;color:var(--teal);align-self:center;">X: 1·4·7 &nbsp;·&nbsp; Y: 2·5·8</span>
+            <div class="zoom-group">
+              <button class="zoom-btn" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button class="zoom-btn" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+              <button class="zoom-btn" id="zoom-reset" type="button">Recenter</button>
+            </div>
           </div>
+          <div class="map-shell">
+            <canvas id="map" aria-label="Your connectome — a navigable map of your cards, their fibers and regions"></canvas>
+          </div>
+          <p class="map-hint">Soft washes are regions — clusters joined by strong fibers. The largest, most-connected one is marked <b style="color:var(--amber);">your core</b>. Labels brighten as you zoom in.</p>
           <p class="stats-line" id="mv-stats"></p>
           <div class="map-detail" id="map-detail" hidden></div>
         </section>
@@ -540,7 +579,7 @@
           <button class="linklike" id="restore-seeds" type="button">Restore example cards</button>
           <button class="linklike" id="start-fresh" type="button">Start fresh</button>
         </div>
-        <p style="margin:8px 0 0;">This prototype keeps everything on this device — cards, swipes, and every historical coordinate. The production home syncs your multiverse through phext.tech sign-in.</p>
+        <p style="margin:8px 0 0;">Scrollspace lives in Enki now. This prototype keeps everything on this device — cards, swipes, and every historical coordinate. The production home syncs your multiverse through phext.tech sign-in.</p>
       </footer>
     </div>
 
@@ -682,14 +721,23 @@ function learnFromSwipe(a, b, sim){
   stampCoord(b, nb, note);
 }
 
-/* ================= map positions ================= */
+/* ================= map positions & projection =================
+   The space is 9D; the Connectome view is a chosen 2D slice.
+   projX / projY = -1 keeps the original blend projection
+   (X = dims 1·4·7, Y = dims 2·5·8); 0..8 picks a single dimension. */
+var projX = -1, projY = -1;
+var cam = { x: 0.5, y: 0.5, zoom: 1 };
+var dispPos = {};
 function projectCoord(coord){
-  var x = (coord[0]+coord[3]+coord[6]) / 3;
-  var y = (coord[1]+coord[4]+coord[7]) / 3;
+  var xv = projX < 0 ? (coord[0]+coord[3]+coord[6]) / 3 : coord[projX];
+  var yv = projY < 0 ? (coord[1]+coord[4]+coord[7]) / 3 : coord[projY];
   return {
-    x: clamp(0.5 + (x-6)/10*1.15, 0.06, 0.94),
-    y: clamp(0.5 + (y-6)/10*1.15, 0.06, 0.94)
+    x: clamp(0.5 + (xv-6)/10*1.15, 0.06, 0.94),
+    y: clamp(0.5 + (yv-6)/10*1.15, 0.06, 0.94)
   };
+}
+function worldToScreen(wx, wy, W, H){
+  return { x: W/2 + (wx - cam.x) * cam.zoom * W, y: H/2 + (wy - cam.y) * cam.zoom * H };
 }
 function ensurePos(card){
   if(!state.pos[card.id]){
@@ -1009,7 +1057,7 @@ function renderEpochUI(){
     note.hidden = true;
   } else {
     note.hidden = false;
-    note.textContent = "Time travel: cards and the multiverse show the coordinates each card held at EE " + epochView + ". Cards born later aren't here yet. Swiping is paused in the past — head back to live to teach the system more.";
+    note.textContent = "Time travel: cards and the connectome show the coordinates each card held at EE " + epochView + ". Cards born later aren't here yet. Swiping is paused in the past — head back to live to teach the system more.";
   }
 }
 function setEpochView(ee){
@@ -1476,21 +1524,82 @@ function wobblyLine(ctx, x1, y1, x2, y2, seed){
   ctx.stroke();
 }
 
+var REGION_COLORS = ["#ffe93d","#4d6bff","#ff5f4d","#2fe8c9","#f04dff"];
+function computeRegions(cards, posOf){
+  var parent = {};
+  cards.forEach(function(c){ parent[c.id] = c.id; });
+  function find(a){ while(parent[a] !== a){ parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+  var strong = state.links.filter(function(L){ return L.sim >= 0.7 && posOf[L.a] && posOf[L.b] && (epochView == null || L.ee <= epochView); });
+  strong.forEach(function(L){ var ra = find(L.a), rb = find(L.b); if(ra !== rb) parent[rb] = ra; });
+  var groups = {};
+  cards.forEach(function(c){ var r = find(c.id); if(!groups[r]) groups[r] = []; groups[r].push(c); });
+  var regions = [];
+  Object.keys(groups).forEach(function(k){
+    var members = groups[k];
+    if(members.length < 2) return;
+    var deg = {}; members.forEach(function(m){ deg[m.id] = 0; });
+    strong.forEach(function(L){ if(deg.hasOwnProperty(L.a)) deg[L.a]++; if(deg.hasOwnProperty(L.b)) deg[L.b]++; });
+    var hub = members.slice().sort(function(a,b){ return (deg[b.id]-deg[a.id]) || a.text.localeCompare(b.text); })[0];
+    var cx = 0, cy = 0;
+    members.forEach(function(m){ cx += posOf[m.id].x; cy += posOf[m.id].y; });
+    cx /= members.length; cy /= members.length;
+    var rad = 0.13;
+    members.forEach(function(m){ var d = Math.sqrt(Math.pow(posOf[m.id].x-cx,2)+Math.pow(posOf[m.id].y-cy,2)) + 0.10; if(d > rad) rad = d; });
+    var totalDeg = 0; Object.keys(deg).forEach(function(id){ totalDeg += deg[id]; });
+    regions.push({ members: members, hub: hub, cx: cx, cy: cy, rad: rad, totalDeg: totalDeg, name: hub.text.split(/\s+/).slice(0,3).join(" "), color: REGION_COLORS[fnv(hub.id) % REGION_COLORS.length], isCore: false });
+  });
+  if(regions.length){
+    var core = regions.slice().sort(function(a,b){ return (b.totalDeg - a.totalDeg) || (b.members.length - a.members.length); })[0];
+    core.isCore = true;
+  }
+  return regions;
+}
+
 function drawMap(now){
   if(!mapCtx || !mapW) return;
   var ctx = mapCtx;
   ctx.clearRect(0, 0, mapW, mapH);
 
-  /* faint starfield dots */
+  /* faint starfield dots — parallax with the camera */
   ctx.fillStyle = "#8ba2ff"; ctx.globalAlpha = 0.13;
-  for(var gx=28; gx<mapW; gx+=34) for(var gy=28; gy<mapH; gy+=34){
+  var offX = ((-cam.x * mapW * 0.12) % 34 + 34) % 34, offY = ((-cam.y * mapH * 0.12) % 34 + 34) % 34;
+  for(var gx=offX; gx<mapW; gx+=34) for(var gy=offY; gy<mapH; gy+=34){
     ctx.beginPath(); ctx.arc(gx, gy, 1.1, 0, Math.PI*2); ctx.fill();
   }
   ctx.globalAlpha = 1;
 
   var cards = visibleCards();
   var posOf = {};
-  cards.forEach(function(c){ posOf[c.id] = renderPos(c); });
+  cards.forEach(function(c){
+    var target = renderPos(c);
+    if(!target) return;
+    var d = dispPos[c.id];
+    if(!d){ dispPos[c.id] = { x: target.x, y: target.y }; d = dispPos[c.id]; }
+    else { d.x += (target.x - d.x) * 0.20; d.y += (target.y - d.y) * 0.20; }
+    posOf[c.id] = d;
+  });
+  /* camera transform: everything below is drawn in world space */
+  ctx.save();
+  ctx.translate(mapW/2, mapH/2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x * mapW, -cam.y * mapH);
+
+  /* regions — soft neon washes behind clusters of strong fibers */
+  var regions = computeRegions(cards, posOf);
+  regions.forEach(function(r){
+    var cx = r.cx * mapW, cy = r.cy * mapH, rad = r.rad * mapW;
+    var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, r.color + "2e"); g.addColorStop(0.65, r.color + "18"); g.addColorStop(1, r.color + "00");
+    ctx.save(); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.save();
+    ctx.font = "600 11px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = r.color; ctx.globalAlpha = r.isCore ? 0.95 : 0.62;
+    ctx.shadowColor = r.color; ctx.shadowBlur = r.isCore ? 10 : 4;
+    var label = r.name + (r.isCore ? " · your core" : "");
+    ctx.fillText(label, cx, cy - rad - 8);
+    ctx.restore();
+  });
   var X = function(p){ return p.x * mapW; };
   var Y = function(p){ return p.y * mapH; };
 
@@ -1505,11 +1614,11 @@ function drawMap(now){
     var isSel = selectedId && (L.a === selectedId || L.b === selectedId);
     ctx.save();
     ctx.strokeStyle = isSel ? "#ff5f4d" : (L.sim >= 0.5 ? "#4d6bff" : "#5a5470");
-    ctx.globalAlpha = isSel ? 0.95 : 0.16 + L.sim*0.5;
-    ctx.lineWidth = isSel ? 2.4 : 0.8 + L.sim*1.8;
+    ctx.globalAlpha = isSel ? 0.95 : 0.14 + L.sim*0.55;
+    ctx.lineWidth = isSel ? 3 : 0.7 + L.sim*3.2;
     ctx.lineCap = "round";
     ctx.shadowColor = isSel ? "#ff5f4d" : "#4d6bff";
-    ctx.shadowBlur = L.sim >= 0.5 ? 8 : 0;
+    ctx.shadowBlur = L.sim >= 0.5 ? 4 + L.sim*10 : 0;
     wobblyLine(ctx, X(pa), Y(pa), X(pb), Y(pb), fnv(L.a+L.b));
     ctx.restore();
     /* a doodle rides every strong connection */
@@ -1596,37 +1705,123 @@ function drawMap(now){
     ctx.shadowBlur = 8;
     ctx.fill();
     ctx.restore();
-    if(cards.length <= 24 || isSel){
+    if(cards.length <= 24 || isSel || cam.zoom >= 1.35){
       var label = card.text.length > 18 ? card.text.slice(0, 18) + "…" : card.text;
       ctx.font = "11px ui-monospace, Menlo, Consolas, monospace";
-      ctx.fillStyle = isSel ? "#ffb3a8" : "#a9a5bd";
+      ctx.globalAlpha = isSel ? 1 : clamp(0.25 + (cam.zoom - 0.6) * 0.9, 0.25, 1);
+      ctx.fillStyle = isSel ? "#ffb3a8" : "#c9c5da";
       ctx.fillText(label, x, y + 24);
+      ctx.globalAlpha = 1;
     }
   });
+  ctx.restore(); /* end camera transform */
 
   var shownLinks = state.links.filter(function(L){
     return posOf[L.a] && posOf[L.b] && (epochView == null || L.ee <= epochView);
   });
+  var regs = computeRegions(cards, posOf);
+  var coreReg = regs.filter(function(r){ return r.isCore; })[0];
   $("mv-stats").innerHTML =
-    "<b>" + cards.length + "</b> cards plotted" + (epochView != null ? " at EE " + epochView : "") +
-    " · <b>" + shownLinks.length + "</b> connections · " +
-    "<b>" + shownLinks.filter(function(L){ return L.sim >= 0.7; }).length + "</b> strong links carrying doodles" +
+    "<b>" + cards.length + "</b> nodes" + (epochView != null ? " at EE " + epochView : "") +
+    " · <b>" + shownLinks.length + "</b> fibers · " +
+    "<b>" + shownLinks.filter(function(L){ return L.sim >= 0.7; }).length + "</b> strong fibers carrying doodles" +
+    " · <b>" + regs.length + "</b> region" + (regs.length===1?"":"s") +
+    (coreReg ? " · core: <b>" + esc(coreReg.name) + "</b>" : "") +
+    " · zoom <b>" + cam.zoom.toFixed(1) + "×</b>" +
     (state.ref ? " · <b>◆</b> reference pinned at EE " + state.ref.ee : "");
 }
 
-$("map").addEventListener("pointerdown", function(e){
-  var rect = this.getBoundingClientRect();
-  var mx = e.clientX - rect.left, my = e.clientY - rect.top;
-  var best = null, bestD = 30;
+/* --- Connectome navigation: pan, wheel / pinch zoom, recenter --- */
+var mapPointers = {};
+var panInfo = null;
+var pinchInfo = null;
+function mapLocal(e){
+  var rect = $("map").getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+function pickNodeAt(mx, my){
+  var best = null, bestD = 34;
   visibleCards().forEach(function(card){
-    var p = renderPos(card);
+    var p = dispPos[card.id] || renderPos(card);
     if(!p) return;
-    var d = Math.sqrt(Math.pow(p.x*mapW - mx, 2) + Math.pow(p.y*mapH - my, 2));
+    var s = worldToScreen(p.x, p.y, mapW, mapH);
+    var d = Math.sqrt(Math.pow(s.x - mx, 2) + Math.pow(s.y - my, 2));
     if(d < bestD){ bestD = d; best = card; }
   });
-  selectedId = best ? best.id : null;
-  renderMapDetail();
+  return best;
+}
+$("map").addEventListener("pointerdown", function(e){
+  var pt = mapLocal(e);
+  mapPointers[e.pointerId] = pt;
+  try{ this.setPointerCapture(e.pointerId); }catch(err){}
+  var ids = Object.keys(mapPointers);
+  if(ids.length === 2){
+    var a = mapPointers[ids[0]], b = mapPointers[ids[1]];
+    pinchInfo = { d: Math.hypot(b.x-a.x, b.y-a.y) || 1, zoom: cam.zoom };
+    panInfo = null;
+  } else {
+    panInfo = { x0: pt.x, y0: pt.y, cx: cam.x, cy: cam.y, moved: false };
+  }
 });
+$("map").addEventListener("pointermove", function(e){
+  if(!mapPointers[e.pointerId]) return;
+  var pt = mapLocal(e);
+  mapPointers[e.pointerId] = pt;
+  var ids = Object.keys(mapPointers);
+  if(ids.length === 2 && pinchInfo){
+    var a = mapPointers[ids[0]], b = mapPointers[ids[1]];
+    var d = Math.hypot(b.x-a.x, b.y-a.y) || 1;
+    cam.zoom = clamp(pinchInfo.zoom * (d / pinchInfo.d), 0.55, 4);
+    return;
+  }
+  if(panInfo){
+    var dx = pt.x - panInfo.x0, dy = pt.y - panInfo.y0;
+    if(Math.abs(dx) + Math.abs(dy) > 5) panInfo.moved = true;
+    if(panInfo.moved){
+      cam.x = clamp(panInfo.cx - dx / (cam.zoom * mapW), -0.4, 1.4);
+      cam.y = clamp(panInfo.cy - dy / (cam.zoom * mapH), -0.4, 1.4);
+    }
+  }
+});
+function mapPointerEnd(e){
+  var wasPan = panInfo;
+  var pt = mapPointers[e.pointerId];
+  delete mapPointers[e.pointerId];
+  if(Object.keys(mapPointers).length < 2) pinchInfo = null;
+  if(wasPan && pt && !wasPan.moved && Object.keys(mapPointers).length === 0){
+    var best = pickNodeAt(pt.x, pt.y);
+    selectedId = best ? best.id : null;
+    renderMapDetail();
+  }
+  if(Object.keys(mapPointers).length === 0) panInfo = null;
+}
+$("map").addEventListener("pointerup", mapPointerEnd);
+$("map").addEventListener("pointercancel", function(e){ delete mapPointers[e.pointerId]; panInfo = null; pinchInfo = null; });
+$("map").addEventListener("wheel", function(e){
+  e.preventDefault();
+  var pt = mapLocal(e);
+  var before = { x: cam.x + (pt.x - mapW/2) / (cam.zoom * mapW), y: cam.y + (pt.y - mapH/2) / (cam.zoom * mapH) };
+  cam.zoom = clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.55, 4);
+  cam.x = clamp(before.x - (pt.x - mapW/2) / (cam.zoom * mapW), -0.4, 1.4);
+  cam.y = clamp(before.y - (pt.y - mapH/2) / (cam.zoom * mapH), -0.4, 1.4);
+}, { passive: false });
+function recenterMap(){ cam.x = 0.5; cam.y = 0.5; cam.zoom = 1; }
+$("map").addEventListener("dblclick", function(){ recenterMap(); });
+var zoomInBtn = $("zoom-in"), zoomOutBtn = $("zoom-out"), zoomResetBtn = $("zoom-reset");
+if(zoomInBtn) zoomInBtn.addEventListener("click", function(){ cam.zoom = clamp(cam.zoom * 1.3, 0.55, 4); });
+if(zoomOutBtn) zoomOutBtn.addEventListener("click", function(){ cam.zoom = clamp(cam.zoom / 1.3, 0.55, 4); });
+if(zoomResetBtn) zoomResetBtn.addEventListener("click", recenterMap);
+function projLabel(v){ return v < 0 ? null : "Dim " + (v + 1); }
+function renderProjRead(){
+  var el = $("proj-read"); if(!el) return;
+  var x = projX < 0 ? "1·4·7" : "Dim " + (projX + 1);
+  var y = projY < 0 ? "2·5·8" : "Dim " + (projY + 1);
+  el.textContent = "X: " + x + "  ·  Y: " + y + "  ·  the space is 9D, this is one slice";
+}
+var projXSel = $("proj-x"), projYSel = $("proj-y");
+if(projXSel) projXSel.addEventListener("change", function(){ projX = parseInt(this.value, 10); renderProjRead(); settle(18); });
+if(projYSel) projYSel.addEventListener("change", function(){ projY = parseInt(this.value, 10); renderProjRead(); settle(18); });
+renderProjRead();
 function renderMapDetail(){
   var box = $("map-detail");
   if(!selectedId || !cardById(selectedId) || !viewCoord(cardById(selectedId))){ box.hidden = true; return; }
@@ -1644,6 +1839,7 @@ function renderMapDetail(){
   box.innerHTML =
     '<div class="txt">' + esc(card.text) + '</div>' +
     '<div class="coord mono"><span class="ee">EE ' + viewEE(card) + '</span> · ' + fmtCoord(viewCoord(card)) + '</div>' +
+    '<p style="margin:6px 0 0; color:var(--ink-soft); font-size:13px;">Last moved at EE ' + card.history[card.history.length-1].ee + ' · ' + conns.length + ' fiber' + (conns.length===1?'':'s') + ' highlighted on the connectome.</p>' +
     (trail.length > 1 ? '<p style="margin:8px 0 0; color:var(--ink-soft); font-size:13.5px;">This card has held <b style="color:var(--plum);">' + trail.length + ' positions</b> — its drift is traced on the map in plum, from EE ' + trail[0].ee + ' to EE ' + trail[trail.length-1].ee + '. Open its coordinate history in Cards to use any of them.</p>' : '') +
     (chips ? '<div class="chips">' + chips + '</div>' : '<p style="margin:10px 0 0; color:var(--ink-soft); font-size:14px;">No rated connections yet — swipe a pair and this card starts to gather a world around it.</p>') +
     '<div style="margin-top:12px;"><button class="near-btn" type="button" id="detail-near">◎ show its neighbourhood</button></div>';

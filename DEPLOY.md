@@ -17,6 +17,11 @@
       sudo bash ~/enki-deploy/install-enki.sh
   Until then https://enki.phext.io does not answer (default vhost);
   verdict: STAGED, NOT LIVE.
+- EE 1227 (2026-11-27): Scrollspace merged: Multiverse view is now the
+  Connectome. Enki Home artifact v3 committed to wbic16/enki@exo on fresh
+  HEAD e382a3db. index.html sha256
+  bd9fb7b825cfc956449e0ce07234d122b9e5f071ecdadcfe1f20a811346b7b76 —
+  byte-identical to the artifact export.
 - Walk coverage (EE 1227): phext.io homepage network row links
   enki.phext.io — "Enki, your cards find their place" — live bytes
   sha256 478be79d24472270d1b70f1c6caeb2bb3a923ae99ceed9ba7f80aab12d003fd7,
