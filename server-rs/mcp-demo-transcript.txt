@@ -1,0 +1,209 @@
+enki-mcp — LIVE DEMO TRANSCRIPT
+STATUS: STAGING — the real enki-mcp server, real enki-api service, real dataset store, and real doodle pages, run on aletheia-core against scratch ports/dirs. Nothing here is production; enki.phext.io was not touched.
+date: 2026-11-28T06:21:30Z UTC (host aletheia-core)
+code: wbic16/enki@exo c1677952029211eb2238825b5b4d10c09e6c5168 + the enki-mcp commit this transcript ships in
+binaries:
+dee4b1fbaed89aa6b13909aeedac247f63c8aa8b33a17b54c15adf07e5f45da3  server-rs/target/release/enki-api
+1cc3ca12253b129226a044b6d134b1b2ff06b296ee9efa560846e37c8e263763  server-rs/target/release/enki-mcp
+doodle pages (copied byte-identical from ~/workspace/emise-font/practice/doodles on the hatch VM; hashes match the originals):
+600c28c6826ec7963d7bdae6191dfe2a22cd44c486100d33731e289eec106aba  doodle-001.png
+5e27137b20c2f0ba339fb37a0cbca3cf39ec4ba1d8161de9dce5ceea0c48b9b1  doodle-002.png
+bab849aaf2b32351d0be27c78b3eaee3eb905bedb61d20cc1613180dac5d95df  doodle-003.png
+e359c84cd75ef3bbc7245916ed6dffacc12f87b0e83ef265ac273ebc10d8804f  doodle-004.png
+b16f04d460def7945652582a41710dc828561c8dbd248194dcec2d40f140362e  doodle-005.png
+77df2f81584117136c46a217bfabe1afc323f2dcaa56752275fbe2879bdc6078  doodle-006.png
+demo identity: who=github:900000001, handle demo — a real-shaped GitHub identity, because the Gate's valid_who (phext-lattice src/oauth.rs) requires GitHub ids to be numeric. During preparation a literal github:demo assertion was minted in the broker format and refused (HTTP 400, no session) by the real callback, while the numeric one was accepted (302, session minted); that is how the constraint was established — by executing the real thing, not by reading about it.
+note: in the MCP session below, image payloads are shown truncated — the first 64 base64 chars, the total length, and the SHA-256 of the decoded bytes — so every image stays provable against the file hashes above. Secrets used for the scratch SSO seed were generated on the host and are never printed.
+
+== seed phase: real enki-api, real SSO callback, real PUT ==
+seed: minted broker-format assertion for who=github:900000001 (handle 'demo'; 295 chars; value and secrets not printed)
+seed: GET /api/auth/callback -> 302; phext_session cookie set (value not printed); location=/
+seed: GET /api/session -> 200; signed_in=true, who=github:900000001, handle=demo, csrf issued
+seed: PUT /api/dataset (session cookie + x-csrf-token) -> 200 {"ok":true}
+seed: GET /api/dataset -> 200; cards=1; card text verified: 'demo card — the bridge reads real storage'
+seed: OK — the dataset for github:900000001 (the demo account) is in the store
+enki-api stderr: enki-api listening on 127.0.0.1:8977
+
+dataset store after seeding:
+total 56
+drwxrwxr-x 2 wbic16 wbic16  4096 Nov 28 00:21 .
+drwxrwxr-x 4 wbic16 wbic16  4096 Nov 28 00:21 ..
+-rw-rw-r-- 1 wbic16 wbic16 46653 Nov 28 00:21 bf6fd5087fbeae663c70fc3394f557375484262f67220b2ff7490e7e9ad9f98d.phext
+6ca4f13b9deafe19b8ce9119a89986dc93ea251df700e4c7cdd6821ad15481be  data/bf6fd5087fbeae663c70fc3394f557375484262f67220b2ff7490e7e9ad9f98d.phext
+
+== MCP session: real enki-mcp driven by a real MCP client ==
+>>> {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "enki-mcp-demo-client", "version": "0.1.0"}}}
+enki-mcp 0.1.0 ready (stdio, protocol 2024-11-05)
+<<< {
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "capabilities": {
+      "tools": {}
+    },
+    "protocolVersion": "2024-11-05",
+    "serverInfo": {
+      "name": "enki-mcp",
+      "version": "0.1.0"
+    }
+  }
+}
+>>> {"jsonrpc": "2.0", "method": "notifications/initialized"}
+(notification — no reply, per protocol)
+>>> {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+enki-mcp: client initialized
+<<< {
+  "id": 2,
+  "jsonrpc": "2.0",
+  "result": {
+    "tools": [
+      {
+        "description": "The latest real dawn doodle pages (doodle-*.png) from the doodles directory, newest first — each with its file name, byte size, SHA-256, and the page image itself.",
+        "inputSchema": {
+          "properties": {
+            "count": {
+              "description": "How many of the latest pages to return (default 3).",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "name": "enki.doodles.latest"
+      },
+      {
+        "description": "One real doodle page for a margin, picked deterministically by the current UTC date — the same page all day.",
+        "inputSchema": {
+          "properties": {},
+          "type": "object"
+        },
+        "name": "enki.doodle.margin"
+      },
+      {
+        "description": "One real doodle page to ride along a named connection between two cards; the page is chosen by sha256(connection), so a given connection always gets the same doodle.",
+        "inputSchema": {
+          "properties": {
+            "connection": {
+              "description": "The connection to doodle along, e.g. \"card A ↔ card B\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "connection"
+          ],
+          "type": "object"
+        },
+        "name": "enki.doodle.along"
+      },
+      {
+        "description": "A user's Enki dataset, assembled from their real phext in the dataset store — the same state the enki.phext.io service serves them. A user with no dataset yet gets the blank slate.",
+        "inputSchema": {
+          "properties": {
+            "who": {
+              "description": "The user's stable identity, e.g. \"github:12345\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "who"
+          ],
+          "type": "object"
+        },
+        "name": "enki.dataset.get"
+      }
+    ]
+  }
+}
+tools/list -> ['enki.doodles.latest', 'enki.doodle.margin', 'enki.doodle.along', 'enki.dataset.get']
+>>> {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "enki.dataset.get", "arguments": {"who": "github:900000001"}}}
+<<< {
+  "id": 3,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Dataset for github:900000001 (/home/wbic16/enki-mcp-demo/data/bf6fd5087fbeae663c70fc3394f557375484262f67220b2ff7490e7e9ad9f98d.phext):\n{\n  \"addsSinceRate\": 0,\n  \"cards\": [\n    {\n      \"addedAt\": 1795840000000,\n      \"bornEE\": 1234,\n      \"coord\": [\n        1.5,\n        2.25,\n        3.125,\n        4.0,\n        5.0,\n        6.0,\n        7.0,\n        8.0,\n        9.5\n      ],\n      \"history\": [\n        {\n          \"coord\": [\n            1.5,\n            2.25,\n            3.125,\n            4.0,\n            5.0,\n            6.0,\n            7.0,\n            8.0,\n            9.5\n          ],\n          \"ee\": 1234,\n          \"note\": \"home coordinate\"\n        }\n      ],\n      \"id\": \"c1\",\n      \"text\": \"demo card — the bridge reads real storage\"\n    }\n  ],\n  \"feed\": [],\n  \"links\": [],\n  \"nextId\": 2,\n  \"pos\": {},\n  \"ratings\": 0,\n  \"ref\": null\n}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+>>> {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "enki.doodles.latest", "arguments": {"count": 2}}}
+<<< {
+  "id": 4,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "The 2 latest of 6 real dawn doodle pages, newest first:",
+        "type": "text"
+      },
+      {
+        "text": "doodle-006.png — 50932 bytes — sha256 77df2f81584117136c46a217bfabe1afc323f2dcaa56752275fbe2879bdc6078",
+        "type": "text"
+      },
+      {
+        "data": "iVBORw0KGgoAAAANSUhEUgAACJgAAAZACAIAAACw3v1LAADGu0lEQVR4nOzd8csl…[truncated: 67912 base64 chars total; decoded image is 50932 bytes, sha256 77df2f81584117136c46a217bfabe1afc323f2dcaa56752275fbe2879bdc6078]",
+        "mimeType": "image/png",
+        "type": "image"
+      },
+      {
+        "text": "doodle-005.png — 44916 bytes — sha256 b16f04d460def7945652582a41710dc828561c8dbd248194dcec2d40f140362e",
+        "type": "text"
+      },
+      {
+        "data": "iVBORw0KGgoAAAANSUhEUgAACJgAAAZACAIAAACw3v1LAACvO0lEQVR4nOzd688c…[truncated: 59888 base64 chars total; decoded image is 44916 bytes, sha256 b16f04d460def7945652582a41710dc828561c8dbd248194dcec2d40f140362e]",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+>>> {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "enki.doodle.margin", "arguments": {}}}
+<<< {
+  "id": 5,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Margin pick for 2026-11-28 (UTC): doodle-005.png — one page per day, chosen deterministically (day 20785 of the epoch, page 2 of 6). 44916 bytes — sha256 b16f04d460def7945652582a41710dc828561c8dbd248194dcec2d40f140362e",
+        "type": "text"
+      },
+      {
+        "data": "iVBORw0KGgoAAAANSUhEUgAACJgAAAZACAIAAACw3v1LAACvO0lEQVR4nOzd688c…[truncated: 59888 base64 chars total; decoded image is 44916 bytes, sha256 b16f04d460def7945652582a41710dc828561c8dbd248194dcec2d40f140362e]",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+>>> {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "enki.doodle.along", "arguments": {"connection": "demo card ↔ connectome"}}}
+<<< {
+  "id": 6,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Along the connection \"demo card ↔ connectome\": doodle-001.png rides it (sha256 of the connection picks page 6 of 6). 47482 bytes — sha256 600c28c6826ec7963d7bdae6191dfe2a22cd44c486100d33731e289eec106aba",
+        "type": "text"
+      },
+      {
+        "data": "iVBORw0KGgoAAAANSUhEUgAACJgAAAZACAIAAACw3v1LAAC5QUlEQVR4nOzdT5Mk…[truncated: 63312 base64 chars total; decoded image is 47482 bytes, sha256 600c28c6826ec7963d7bdae6191dfe2a22cd44c486100d33731e289eec106aba]",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+>>> {"jsonrpc": "2.0", "id": 7, "method": "ping"}
+<<< {
+  "id": 7,
+  "jsonrpc": "2.0",
+  "result": {}
+}
+server exited with code 0 after stdin closed
+
+demo driver done (client rc=0)

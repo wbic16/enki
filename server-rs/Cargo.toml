@@ -9,6 +9,10 @@ description = "Enki dataset service: phext.tech SSO (phext-lattice Gate) + per-u
 name = "enki-api"
 path = "src/main.rs"
 
+[[bin]]
+name = "enki-mcp"
+path = "src/bin/enki-mcp.rs"
+
 [dependencies]
 # The lineage stack, and nothing else: phext-lattice supplies the Gate
 # (SSO consumer: assertion open, session cookie, /api/session, CSRF) and
