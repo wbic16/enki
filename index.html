@@ -464,6 +464,32 @@
       .auth-link:hover{ color:#fff3a0; }
       .auth-signout{ color:var(--blue-bright); font-weight:650; text-decoration:underline; text-underline-offset:3px; }
       .auth-notice{ margin:12px 0 0; font-size:13.5px; color:var(--amber); background:var(--amber-soft); border-radius:12px; padding:9px 14px; box-shadow:inset 0 0 0 1px rgba(255,233,61,.35); }
+
+      /* ---------- your LLM (WebSocket hooks) ---------- */
+      .llm-panel{ box-shadow:var(--shadow), 0 0 0 1px rgba(47,232,201,.25), 0 0 30px rgba(47,232,201,.06); }
+      .llm-panel h2 .pen{ color:var(--teal); text-shadow:0 0 14px rgba(47,232,201,.55); }
+      .llm-row{ display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; }
+      .llm-row input{
+        flex:1 1 280px; font-size:14px; color:var(--ink);
+        background:var(--bg-2); border:0; border-radius:12px;
+        padding:10px 14px; min-height:44px;
+        box-shadow:inset 0 0 0 1.5px rgba(47,232,201,.4);
+      }
+      .llm-row input::placeholder{ color:var(--ink-faint); }
+      .llm-row input:focus{ outline:none; box-shadow:inset 0 0 0 2px var(--teal), 0 0 18px rgba(47,232,201,.3); }
+      .llm-status{ margin:12px 0 0; font-size:13.5px; color:var(--ink-soft); overflow-wrap:anywhere; }
+      .llm-status.on{ color:var(--teal); text-shadow:0 0 10px rgba(47,232,201,.4); }
+      .llm-log{
+        list-style:none; margin:10px 0 0; padding:10px 14px;
+        background:var(--bg-2); border-radius:12px;
+        box-shadow:inset 0 0 0 1px var(--edge);
+        font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; color:var(--ink-soft);
+        display:flex; flex-direction:column; gap:4px;
+        overflow-wrap:anywhere;
+      }
+      .llm-log:empty{ display:none; }
+      .llm-note{ font-size:12.5px; color:var(--ink-faint); margin:12px 0 0; }
+      .llm-note .mono{ font-size:11.5px; color:var(--teal); }
       [hidden]{ display:none !important; }
     </style>
   </head>
@@ -701,6 +727,18 @@
         </section>
       </div>
 
+      <section class="panel llm-panel" aria-labelledby="llm-h">
+        <h2 id="llm-h">Your <span class="pen">LLM</span></h2>
+        <p class="lede">Connect your own agent or LLM — listening at a WebSocket URL you supply — to your own multiverse in this page. Nothing is hosted by Enki; the page connects out to the URL you type.</p>
+        <div class="llm-row">
+          <input class="mono" id="llm-url" type="text" placeholder="ws://localhost:8765 or wss://…" aria-label="Your agent's WebSocket URL" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button class="btn ghost small" id="llm-connect" type="button">Connect</button>
+        </div>
+        <p class="llm-status" id="llm-status" role="status">disconnected</p>
+        <ul class="llm-log" id="llm-log" aria-label="Your LLM hook events"></ul>
+        <p class="llm-note">Protocol 1 · JSON frames. On connect the page sends <span class="mono">enki.hello</span> with a full snapshot of your pot, then live events as things happen. Your agent can send <span class="mono">enki.card.add</span>, <span class="mono">enki.card.rate</span>, <span class="mono">enki.state.get</span> and <span class="mono">enki.doodles.latest</span> — every command is answered with <span class="mono">enki.ack</span>. Off until you connect; if the socket closes, reconnect manually.</p>
+      </section>
+
       <footer class="colophon">
         <div class="row">
           <span>Enki Home — a working prototype of Enki Cards, Exocortical Anki.</span>
@@ -783,9 +821,12 @@ function save(){
     if(!datasetLoaded){ retryDatasetLoad(); return; }
     if(serverSaveTimer) clearTimeout(serverSaveTimer);
     serverSaveTimer = setTimeout(saveToServer, 450);
+    hookEmitEvent({ type: "enki.state.saved", mode: hooksMode() });
     return;
   }
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+  var wrote = false;
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); wrote = true; }catch(e){}
+  if(wrote) hookEmitEvent({ type: "enki.state.saved", mode: hooksMode() });
 }
 function saveToServer(){
   serverSaveTimer = null;
@@ -1433,24 +1474,36 @@ setInterval(function(){
 }, 1000);
 
 /* ================= capture ================= */
+/* addCard(text) is the one real add path: the UI button, the Enter
+   key, and the Your LLM hook command all add cards through here —
+   the page's own coordinate assignment and history stamping (via
+   makeCard), the feed-doodle cadence, settle, save, and render.
+   Returns the created card, or null for empty text. */
+function addCard(text){
+  text = (text == null ? "" : String(text)).trim();
+  if(!text) return null;
+  if(epochView != null) setEpochView(null);
+  var card = makeCard(text);
+  state.cards.push(card);
+  state.addsSinceRate++;
+  hookEmitEvent({ type: "enki.card.added", card: card });
+  if(state.cards.length % 3 === 0){
+    var key = DOODLE_KEYS[fnv(card.id) % DOODLE_KEYS.length];
+    pushFeedEntry({ key: key, where: "margin", via: "enki.doodle.margin", when: "just now" });
+  }
+  settle(24);
+  save();
+  renderHome();
+  return card;
+}
 function addCardFromInput(){
   if(!bootReady) return;
   var ta = $("capture-input");
   var text = ta.value.trim();
   if(!text) { ta.focus(); return; }
-  if(epochView != null) setEpochView(null);
-  var card = makeCard(text);
-  state.cards.push(card);
-  state.addsSinceRate++;
+  var card = addCard(text);
+  if(!card) { ta.focus(); return; }
   ta.value = "";
-  if(state.cards.length % 3 === 0){
-    var key = DOODLE_KEYS[fnv(card.id) % DOODLE_KEYS.length];
-    state.feed.unshift({ key: key, where: "margin", via: "enki.doodle.margin", when: "just now" });
-    state.feed = state.feed.slice(0, 8);
-  }
-  settle(24);
-  save();
-  renderHome();
   if(state.addsSinceRate >= 3 && state.cards.length >= 2) openSwipe();
   ta.focus();
 }
@@ -1587,6 +1640,13 @@ function renderMargins(){
   box.innerHTML = html;
 }
 
+/* every new doodle entry enters the feed through here, so the
+   Your LLM hook hears about each one as it arrives */
+function pushFeedEntry(entry){
+  state.feed.unshift(entry);
+  state.feed = state.feed.slice(0, 8);
+  hookEmitEvent({ type: "enki.doodle.arrived", entry: entry });
+}
 function renderFeed(){
   var box = $("feed-items");
   box.innerHTML = state.feed.slice(0,6).map(function(f, i){
@@ -1694,30 +1754,46 @@ function fling(dir){
   $("glow-right").style.opacity = "0";
   setTimeout(function(){ applySwipe(dir); }, 180);
 }
-function applySwipe(dir){
-  if(!currentPair) return;
-  var sim = dir > 0 ? 1 : 0;
-  var a = cardById(currentPair[0]), b = cardById(currentPair[1]);
-  if(!a || !b){ closeSwipe(); return; }
+/* ratePair(aId, bId, score) is the one real rating path: the swipe
+   deck and the Your LLM hook command both record ratings through
+   here — link create/update with sim + EE stamp, ratings count,
+   coordinate learning/drift, a feed doodle when sim >= 0.5, then
+   settle, save, and render. Returns null for unknown card ids. */
+function ratePair(aId, bId, score){
+  var a = cardById(aId), b = cardById(bId);
+  if(!a || !b) return null;
+  var sim = clamp(Number(score), 0, 1);
   var existing = linkBetween(a.id, b.id);
   if(existing){ existing.sim = sim; existing.ee = currentEE(); }
   else state.links.push({ a: a.id, b: b.id, sim: sim, ee: currentEE() });
   state.ratings++;
   state.addsSinceRate = 0;
   learnFromSwipe(a, b, sim);   /* coordinates drift, stamped at this EE */
-  var note;
+  hookEmitEvent({ type: "enki.pair.rated", a: a.id, b: b.id, score: sim });
+  var key = null;
   if(sim >= 0.5){
-    var key = doodleForLink(a.id, b.id);
-    state.feed.unshift({ key: key, where: "along a connection", via: "enki.doodle.along", when: "just now" });
-    state.feed = state.feed.slice(0, 8);
-    note = "Same world. They pulled together — fresh coordinates at EE " + currentEE() + ", and a " + DOODLES[key].label.toLowerCase() + " rides the link now.";
-  } else {
-    note = "Far apart. They pushed away — fresh coordinates at EE " + currentEE() + ". The old ones stay in their histories.";
+    key = doodleForLink(a.id, b.id);
+    pushFeedEntry({ key: key, where: "along a connection", via: "enki.doodle.along", when: "just now" });
   }
   settle(50);           /* the multiverse visibly re-springs */
   save();
   renderHome();
   renderEpochUI();
+  return { a: a, b: b, sim: sim, key: key };
+}
+function applySwipe(dir){
+  if(!currentPair) return;
+  var sim = dir > 0 ? 1 : 0;
+  var a = cardById(currentPair[0]), b = cardById(currentPair[1]);
+  if(!a || !b){ closeSwipe(); return; }
+  var res = ratePair(a.id, b.id, sim);
+  if(!res){ closeSwipe(); return; }
+  var note;
+  if(sim >= 0.5){
+    note = "Same world. They pulled together — fresh coordinates at EE " + currentEE() + ", and a " + DOODLES[res.key].label.toLowerCase() + " rides the link now.";
+  } else {
+    note = "Far apart. They pushed away — fresh coordinates at EE " + currentEE() + ". The old ones stay in their histories.";
+  }
   /* deal the next pair immediately — zippy */
   var next = pickPair();
   if(next && (state.ratings % 4 !== 0 || state.cards.length <= 3)){
@@ -2409,6 +2485,214 @@ Object.keys(EX_LIBS).forEach(function(key){
   els.go.addEventListener("click", doJump);
   els.jump.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); doJump(); } });
 });
+
+/* ================= Your LLM — WebSocket hooks =================
+   Page-side hooks for the visitor's OWN agent/LLM. Nothing here
+   connects until the visitor clicks Connect (or calls
+   EnkiHooks.connect); there is no auto-reconnect. The page connects
+   OUT to the WebSocket URL the visitor supplies — Enki hosts
+   nothing. Protocol 1, JSON text frames:
+     page → agent: enki.hello (on connect), enki.card.added,
+       enki.pair.rated, enki.state.saved, enki.doodle.arrived,
+       enki.ack (the answer to every command)
+     agent → page: enki.state.get, enki.card.add, enki.card.rate,
+       enki.doodles.latest — every command may carry an "id",
+       echoed back as the ack's "ref".
+   The socket layer never throws into the page: everything is
+   wrapped in try/catch, inbound shapes are validated before state
+   is touched, frames over ~256 KB are ignored, and every mutation
+   routes through addCard() / ratePair() — the same functions the
+   UI uses — so a misbehaving agent cannot corrupt state. */
+var hookSocket = null;
+var hookStatus = "disconnected"; /* disconnected | connecting | connected | error */
+var hookStatusDetail = "";
+var hookUrl = "";
+var hookLogLines = [];
+
+function hooksMode(){ return authMode === "account" ? "account" : "anonymous"; }
+function hooksSnapshot(){
+  var cards = state ? state.cards : [];
+  var links = state ? state.links : [];
+  var ratings = state ? state.ratings : 0;
+  return {
+    cards: cards,
+    links: links,
+    ratings: ratings,
+    counts: {
+      cards: cards.length,
+      links: links.length,
+      ratings: ratings,
+      feed: state && Array.isArray(state.feed) ? state.feed.length : 0
+    }
+  };
+}
+function hooksHello(){
+  return { type: "enki.hello", protocol: 1, mode: hooksMode(), state: hooksSnapshot() };
+}
+function hooksLog(line){
+  hookLogLines.unshift(line);
+  hookLogLines = hookLogLines.slice(0, 6);
+  var box = $("llm-log");
+  if(!box) return;
+  box.innerHTML = hookLogLines.map(function(l){ return "<li>" + esc(l) + "</li>"; }).join("");
+}
+function hooksRenderUI(){
+  var btn = $("llm-connect"), st = $("llm-status");
+  var active = !!hookSocket || hookStatus === "connecting";
+  if(btn) btn.textContent = active ? "Disconnect" : "Connect";
+  if(st){
+    var txt = hookStatus;
+    if(hookStatus === "connecting") txt = "connecting to " + hookUrl + "…";
+    else if(hookStatus === "connected") txt = "connected to " + hookUrl;
+    else if(hookStatus === "error") txt = "error" + (hookStatusDetail ? " — " + hookStatusDetail : "");
+    else if(hookStatusDetail) txt = "disconnected — " + hookStatusDetail;
+    st.textContent = txt;
+    st.classList.toggle("on", hookStatus === "connected");
+  }
+}
+function hooksSetStatus(status, detail){
+  hookStatus = status;
+  hookStatusDetail = detail || "";
+  hooksRenderUI();
+}
+function hooksSend(obj){
+  if(!hookSocket || hookSocket.readyState !== 1) return false;
+  var text;
+  try{ text = JSON.stringify(obj); }catch(e){ return false; }
+  try{
+    hookSocket.send(text);
+    hooksLog("→ sent " + (obj.type || "frame"));
+    return true;
+  }catch(e){ return false; }
+}
+/* called from the page's real code paths (addCard, ratePair,
+   pushFeedEntry, save) — a no-op unless an agent is connected */
+function hookEmitEvent(obj){
+  try{
+    if(hookSocket && hookSocket.readyState === 1) hooksSend(obj);
+  }catch(e){}
+}
+function hooksAck(ref, ok, extra){
+  var ack = { type: "enki.ack", ref: ref == null ? null : ref, ok: !!ok };
+  if(extra) Object.keys(extra).forEach(function(k){ ack[k] = extra[k]; });
+  hooksSend(ack);
+}
+/* mutating commands are refused until the visitor's pot is actually
+   loaded — in account mode that means the dataset GET has succeeded */
+function hooksReady(){
+  return !!(bootReady && state) && (authMode !== "account" || datasetLoaded);
+}
+function hooksHandleMessage(data){
+  try{
+    if(typeof data !== "string"){ hooksLog("← ignored non-text frame"); return; }
+    if(data.length > 262144){ hooksLog("← ignored oversized frame"); return; }
+    var msg;
+    try{ msg = JSON.parse(data); }
+    catch(e){ hooksAck(null, false, { error: "malformed JSON" }); return; }
+    if(!msg || typeof msg !== "object" || typeof msg.type !== "string"){
+      hooksAck(msg && msg.id != null ? msg.id : null, false, { error: "malformed command" });
+      return;
+    }
+    var ref = msg.id != null ? msg.id : null;
+    hooksLog("← recv " + msg.type);
+    if(msg.type === "enki.state.get"){
+      hooksAck(ref, true, { state: hooksSnapshot() });
+      hooksSend(hooksHello());
+      return;
+    }
+    if(msg.type === "enki.doodles.latest"){
+      var feed = state && Array.isArray(state.feed) ? state.feed : [];
+      var n = feed.length;
+      if(typeof msg.count === "number" && isFinite(msg.count)) n = Math.max(0, Math.min(feed.length, Math.floor(msg.count)));
+      hooksAck(ref, true, { doodles: feed.slice(0, n) });
+      return;
+    }
+    if(msg.type === "enki.card.add"){
+      if(!hooksReady()){ hooksAck(ref, false, { error: "not ready" }); return; }
+      if(typeof msg.text !== "string" || !msg.text.trim()){ hooksAck(ref, false, { error: "text required" }); return; }
+      var card = addCard(msg.text);
+      if(!card){ hooksAck(ref, false, { error: "could not add card" }); return; }
+      hooksAck(ref, true, { card: card });
+      return;
+    }
+    if(msg.type === "enki.card.rate"){
+      if(!hooksReady()){ hooksAck(ref, false, { error: "not ready" }); return; }
+      if(typeof msg.a !== "string" || typeof msg.b !== "string"){ hooksAck(ref, false, { error: "a and b must be card ids" }); return; }
+      if(msg.a === msg.b){ hooksAck(ref, false, { error: "a and b must be different cards" }); return; }
+      if(typeof msg.score !== "number" || !isFinite(msg.score) || msg.score < 0 || msg.score > 1){ hooksAck(ref, false, { error: "score must be a number in 0..1" }); return; }
+      if(!cardById(msg.a) || !cardById(msg.b)){ hooksAck(ref, false, { error: "unknown card id" }); return; }
+      var res = ratePair(msg.a, msg.b, msg.score);
+      if(!res){ hooksAck(ref, false, { error: "unknown card id" }); return; }
+      hooksAck(ref, true, { a: msg.a, b: msg.b, score: res.sim, link: linkBetween(msg.a, msg.b) });
+      return;
+    }
+    hooksAck(ref, false, { error: "unknown command: " + msg.type });
+  }catch(e){
+    try{ hooksAck(null, false, { error: "internal error" }); }catch(e2){}
+  }
+}
+function hooksConnect(url){
+  try{
+    if(url == null){ var inp = $("llm-url"); url = inp ? inp.value : ""; }
+    url = String(url || "").trim();
+    if(!url){ hooksSetStatus("error", "enter a WebSocket URL first"); hooksLog("• no URL given"); return false; }
+    if(hookSocket) hooksDisconnect();
+    var ws;
+    try{ ws = new WebSocket(url); }
+    catch(e){ hooksSetStatus("error", "invalid WebSocket URL"); hooksLog("• connect failed: invalid URL"); return false; }
+    hookSocket = ws;
+    hookUrl = url;
+    hooksSetStatus("connecting", "");
+    hooksLog("• connecting to " + url);
+    ws.onopen = function(){
+      if(hookSocket !== ws) return;
+      hooksSetStatus("connected", "");
+      hooksLog("• connected to " + url);
+      hooksSend(hooksHello());
+    };
+    ws.onmessage = function(ev){
+      if(hookSocket !== ws) return;
+      hooksHandleMessage(ev.data);
+    };
+    ws.onerror = function(){
+      if(hookSocket !== ws) return;
+      hooksSetStatus("error", "socket error — check the URL and that your agent is listening");
+      hooksLog("• socket error");
+    };
+    ws.onclose = function(){
+      if(hookSocket !== ws) return;
+      hookSocket = null;
+      if(hookStatus === "error") hooksRenderUI();
+      else hooksSetStatus("disconnected", "socket closed");
+      hooksLog("• socket closed — reconnect manually when ready");
+    };
+    return true;
+  }catch(e){ return false; }
+}
+function hooksDisconnect(){
+  var ws = hookSocket;
+  hookSocket = null;
+  if(ws){
+    try{ ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; }catch(e){}
+    try{ ws.close(); }catch(e){}
+  }
+  hooksSetStatus("disconnected", "");
+  hooksLog("• disconnected");
+}
+$("llm-connect").addEventListener("click", function(){
+  if(hookSocket || hookStatus === "connecting") hooksDisconnect();
+  else hooksConnect();
+});
+$("llm-url").addEventListener("keydown", function(e){
+  if(e.key === "Enter"){ e.preventDefault(); if(!hookSocket) hooksConnect(); }
+});
+hooksLog("• hooks idle — nothing connects until you click Connect");
+hooksRenderUI();
+window.EnkiHooks = {
+  connect: function(url){ return hooksConnect(url); },
+  disconnect: function(){ hooksDisconnect(); },
+  status: function(){ return hookStatus; }
+};
 
 /* ================= go ================= */
 window.addEventListener("resize", function(){ if(currentView === "multiverse") resizeMap(); });

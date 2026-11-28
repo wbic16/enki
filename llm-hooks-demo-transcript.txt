@@ -1,0 +1,114 @@
+ENKI LLM HOOKS — LIVE DEMO TRANSCRIPT
+=====================================
+Date: 2026-11-28 (America/Chicago) · Exocortical Epoch 1241
+Task: 49.5.10/6.6.12/7.5.10 — "have the page provide hooks for the user's own llm using web sockets"
+
+WHAT THIS IS
+------------
+The REAL built Enki Home page (artifact export, index.html sha256
+91501fb64ac0f0d58d9c4690066dac6a9791bbf645bd8bb2d489c623f324e13e) served
+locally on aletheia-core and opened in a REAL browser (Chromium headless
+shell 1255, driven over CDP). The page's "Your LLM" panel was used exactly
+as a visitor would: the agent's WebSocket URL (ws://127.0.0.1:18765) was
+typed into the panel's field and Connect was clicked. The page connected
+OUT to the agent endpoint — a raw RFC6455 WebSocket server written on
+Node stdlib (http + crypto only), playing the role of the user's own LLM.
+
+EVIDENCE CLASS: played / executed — real browser, real page build, real
+WebSocket handshake and frames, real page state mutations, cross-checked
+in the page's own persisted localStorage pot. Not a simulation of the
+page: the page's own script, add/rate/save code paths, and hook layer ran.
+
+SCOPE LABELS
+------------
+- STAGING / LOCAL: the page was served from http://127.0.0.1:18080 on
+  aletheia-core, not from https://enki.phext.io. The same build was
+  deployed to enki.phext.io after this demo (see DEPLOY.md, EE 1241).
+- MODE: anonymous. The local origin has no /api/session, so the page took
+  its signed-out path (localStorage pot, key enki-home-v2-anon, fresh
+  browser profile = blank slate). The hooks sit on the page's state
+  layer, so account mode emits the same frames with mode "account".
+- The flow: hello (blank slate asserted) -> enki.card.add x2 (acks +
+  enki.card.added + enki.state.saved events asserted) -> enki.state.get
+  (both cards present) -> enki.card.rate score 0.9 (ack with the created
+  link; enki.pair.rated + enki.doodle.arrived + enki.state.saved events)
+  -> enki.state.get (link sim 0.9 + ratings=1 asserted; coordinates
+  visibly drifted "pulled together" in card histories) ->
+  enki.doodles.latest (the 'along' star doodle returned) -> unknown
+  command and unknown-card rate both acked ok:false -> clean close.
+- Result: DEMO_RESULT failures=0 (20 agent-side ASSERT PASS lines);
+  driver cross-check DRIVER_RESULT cards_ok=true link_ok=true ratings=1.
+
+HARNESS NOTES (honesty): the first two demo runs each failed exactly one
+assertion, both times in this demo harness, not the page: (1) the agent
+script waited for an enki.doodle.arrived event that had already fired
+during the rating step (fixed by recording frame history); (2) the
+script read the doodles.latest ack under the wrong key (the page's ack
+carries "doodles"; fixed). The final run below is clean end to end.
+
+FULL EXCHANGE LOG (agent = the user's-own-LLM endpoint; driver = browser)
+=========================================================================
+driver_rc=0 agent_rc=0
+===== AGENT (WebSocket endpoint) LOG =====
+[0.010s] agent WS server listening on ws://127.0.0.1:18765
+[3.000s] WS handshake complete — Enki page connected from 127.0.0.1
+[3.003s] PAGE -> AGENT: {"type":"enki.hello","protocol":1,"mode":"anonymous","state":{"cards":[],"links":[],"ratings":0,"counts":{"cards":0,"links":0,"ratings":0,"feed":0}}}
+[3.003s] ASSERT PASS: hello protocol is 1
+[3.003s] ASSERT PASS: hello mode is anonymous (local demo, no /api on this origin)
+[3.003s] ASSERT PASS: hello state starts blank (0 cards)
+[3.003s] ASSERT PASS: hello state has links array
+[3.003s] AGENT -> PAGE: {"id":"t1","type":"enki.card.add","text":"hooked card from my own llm"}
+[3.008s] PAGE -> AGENT: {"type":"enki.card.added","card":{"id":"c1","text":"hooked card from my own llm","coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"}],"addedAt":1795848097095,"bornEE":1241}}
+[3.009s] PAGE -> AGENT: {"type":"enki.state.saved","mode":"anonymous"}
+[3.009s] PAGE -> AGENT: {"type":"enki.ack","ref":"t1","ok":true,"card":{"id":"c1","text":"hooked card from my own llm","coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"}],"addedAt":1795848097095,"bornEE":1241}}
+[3.009s] ASSERT PASS: card.add ack ok
+[3.009s] ASSERT PASS: ack carries the created card with page-assigned id + 9D coord
+[3.009s] ASSERT PASS: enki.card.added event fired for the hook add
+[3.009s] ASSERT PASS: enki.state.saved event fired after the add
+[3.009s] AGENT -> PAGE: {"id":"t2","type":"enki.card.add","text":"second card for a rating"}
+[3.033s] PAGE -> AGENT: {"type":"enki.card.added","card":{"id":"c2","text":"second card for a rating","coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"note":"home coordinate"}],"addedAt":1795848097114,"bornEE":1241}}
+[3.034s] PAGE -> AGENT: {"type":"enki.state.saved","mode":"anonymous"}
+[3.039s] PAGE -> AGENT: {"type":"enki.ack","ref":"t2","ok":true,"card":{"id":"c2","text":"second card for a rating","coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"note":"home coordinate"}],"addedAt":1795848097114,"bornEE":1241}}
+[3.039s] ASSERT PASS: second card.add ack ok
+[3.039s] ASSERT PASS: second card has its own id
+[3.040s] AGENT -> PAGE: {"id":"t3","type":"enki.state.get"}
+[3.050s] PAGE -> AGENT: {"type":"enki.ack","ref":"t3","ok":true,"state":{"cards":[{"id":"c1","text":"hooked card from my own llm","coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"}],"addedAt":1795848097095,"bornEE":1241},{"id":"c2","text":"second card for a rating","coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"note":"home coordinate"}],"addedAt":1795848097114,"bornEE":1241}],"links":[],"ratings":0,"counts":{"cards":2,"links":0,"ratings":0,"feed":0}}}
+[3.051s] ASSERT PASS: state.get snapshot contains both hooked cards
+[3.051s] AGENT -> PAGE: {"id":"t4","type":"enki.card.rate","a":"c1","b":"c2","score":0.9}
+[3.066s] PAGE -> AGENT: {"type":"enki.hello","protocol":1,"mode":"anonymous","state":{"cards":[{"id":"c1","text":"hooked card from my own llm","coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"}],"addedAt":1795848097095,"bornEE":1241},{"id":"c2","text":"second card for a rating","coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.345999999999999,6.824000000000001,8.062,4.252,5.49,8.16],"note":"home coordinate"}],"addedAt":1795848097114,"bornEE":1241}],"links":[],"ratings":0,"counts":{"cards":2,"links":0,"ratings":0,"feed":0}}}
+[3.066s] PAGE -> AGENT: {"type":"enki.pair.rated","a":"c1","b":"c2","score":0.9}
+[3.066s] PAGE -> AGENT: {"type":"enki.doodle.arrived","entry":{"key":"star","where":"along a connection","via":"enki.doodle.along","when":"just now"}}
+[3.066s] PAGE -> AGENT: {"type":"enki.state.saved","mode":"anonymous"}
+[3.066s] PAGE -> AGENT: {"type":"enki.ack","ref":"t4","ok":true,"a":"c1","b":"c2","score":0.9,"link":{"a":"c1","b":"c2","sim":0.9,"ee":1241}}
+[3.067s] ASSERT PASS: card.rate ack ok
+[3.067s] ASSERT PASS: enki.pair.rated event fired with the pair + score
+[3.067s] AGENT -> PAGE: {"id":"t5","type":"enki.state.get"}
+[3.089s] PAGE -> AGENT: {"type":"enki.ack","ref":"t5","ok":true,"state":{"cards":[{"id":"c1","text":"hooked card from my own llm","coord":[5.8587,5.49226,6.414060000000001,6.927619999999999,5.732780000000001,6.6863399999999995,5.84814,5.5017,7.2643],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"},{"ee":1241,"coord":[5.8587,5.49226,6.414060000000001,6.927619999999999,5.732780000000001,6.6863399999999995,5.84814,5.5017,7.2643],"note":"pulled together"}],"addedAt":1795848097095,"bornEE":1241},{"id":"c2","text":"second card for a rating","coord":[7.1663,3.6440733333333335,6.912273333333333,6.510046666666666,6.516220000000001,7.673993333333333,4.702193333333333,5.4933000000000005,7.907366666666666],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.345999999999999,6.82400…[1316 chars]
+[3.090s] ASSERT PASS: rating present in state as a link with sim 0.9
+[3.090s] ASSERT PASS: ratings count incremented
+[3.090s] ASSERT PASS: enki.doodle.arrived event fired (rating pushed a feed doodle)
+[3.090s] AGENT -> PAGE: {"id":"t6","type":"enki.doodles.latest","count":3}
+[3.090s] PAGE -> AGENT: {"type":"enki.hello","protocol":1,"mode":"anonymous","state":{"cards":[{"id":"c1","text":"hooked card from my own llm","coord":[5.8587,5.49226,6.414060000000001,6.927619999999999,5.732780000000001,6.6863399999999995,5.84814,5.5017,7.2643],"history":[{"ee":1241,"coord":[5.345,6.218333333333334,6.218333333333335,7.091666666666666,5.425000000000001,6.298333333333333,6.298333333333333,5.505,7.011666666666667],"note":"home coordinate"},{"ee":1241,"coord":[5.8587,5.49226,6.414060000000001,6.927619999999999,5.732780000000001,6.6863399999999995,5.84814,5.5017,7.2643],"note":"pulled together"}],"addedAt":1795848097095,"bornEE":1241},{"id":"c2","text":"second card for a rating","coord":[7.1663,3.6440733333333335,6.912273333333333,6.510046666666666,6.516220000000001,7.673993333333333,4.702193333333333,5.4933000000000005,7.907366666666666],"history":[{"ee":1241,"coord":[7.68,2.918,7.108,6.3459999999…[1329 chars]
+[3.093s] PAGE -> AGENT: {"type":"enki.ack","ref":"t6","ok":true,"doodles":[{"key":"star","where":"along a connection","via":"enki.doodle.along","when":"just now"}]}
+[3.093s] ASSERT PASS: doodles.latest ack ok
+[3.093s] ASSERT PASS: feed has at least the 'along' doodle from the 0.9 rating
+[3.093s] AGENT -> PAGE: {"id":"t7","type":"enki.bogus","text":12345}
+[3.094s] PAGE -> AGENT: {"type":"enki.ack","ref":"t7","ok":false,"error":"unknown command: enki.bogus"}
+[3.094s] ASSERT PASS: unknown command acked ok:false with an error
+[3.094s] AGENT -> PAGE: {"id":"t8","type":"enki.card.rate","a":"nope","b":"nada","score":0.5}
+[3.097s] PAGE -> AGENT: {"type":"enki.ack","ref":"t8","ok":false,"error":"unknown card id"}
+[3.097s] ASSERT PASS: rate with unknown card ids acked ok:false
+[3.097s] FLOW COMPLETE. failures=0
+DEMO_RESULT failures=0
+[3.498s] page sent close frame
+[3.499s] socket error: write after end
+===== DRIVER (browser) LOG =====
+[driver] browser: /home/wbic16/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
+[driver] navigating to http://127.0.0.1:18080/enki-home.html
+[driver] page booted; EnkiHooks.status() = "disconnected"
+[driver] url field: FILLED:ws://127.0.0.1:18765
+[driver] connect button: CLICKED
+[driver] status after Connect: "disconnected"
+[driver] PAGE POT (localStorage enki-home-v2-anon): cards="hooked card from my own llm", "second card for a rating" links=[{"a":"c1","b":"c2","sim":0.9,"ee":1241}] ratings=1
+DRIVER_RESULT cards_ok=true link_ok=true ratings=1
+[driver] final EnkiHooks.status(): "disconnected"

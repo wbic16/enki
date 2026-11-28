@@ -53,3 +53,13 @@
   Backend go-live is packaged as one sudo script on the box:
   ~/enki-deploy/enable-enki-accounts.sh (broker audience arm arrives
   via phext-lattice PR #109 — merge it to exo before running).
+- EE 1241 (2026-11-28): LLM hooks for the user's own LLM via WebSockets
+  (task 49.5.10/6.6.12/7.5.10). Enki Home artifact build committed to
+  wbic16/enki@exo on fresh HEAD 7158a7fe. index.html sha256
+  91501fb64ac0f0d58d9c4690066dac6a9791bbf645bd8bb2d489c623f324e13e —
+  byte-identical to the artifact export. The page's new "Your LLM" panel
+  connects out to a visitor-supplied WebSocket URL and speaks protocol 1
+  (LLM-HOOKS.md); executed demo — real Chromium, real RFC6455 agent
+  endpoint, 20 assertions, failures=0 — in llm-hooks-demo-transcript.txt.
+  Accounts behavior unchanged (session-gated load, datasetLoaded guard,
+  enki-home-v2-anon, blank slate, read-only Examples).
