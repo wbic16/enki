@@ -14,7 +14,7 @@ set -euo pipefail
 SRC="${ENKI_SRC:-$HOME/enki-src}"
 DOCROOT="/sites/web/enki.phext.io"
 EE=$(( ($(date +%s) - 1795327200) / 420 + 1 ))
-FILES="index.html choose-your-own-adventure.phext singular.phext Penny-v3.woff2"
+FILES="index.html choose-your-own-adventure.phext singular.phext Penny-v7s.woff2"
 
 if [ -d "$SRC/.git" ]; then
   git -C "$SRC" fetch origin exo
