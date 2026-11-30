@@ -1,0 +1,6 @@
+# enki.phext.io — Enki Home. Public content, meant to be read
+# by people and by agents.
+User-agent: *
+Allow: /
+
+Sitemap: https://enki.phext.io/sitemap.xml
